@@ -1,0 +1,177 @@
+app:
+  # Replace with the app id printed by `forge register` (kept as a placeholder so the
+  # repository is importable before the Atlassian developer account step is finished).
+  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000
+  runtime:
+    name: nodejs22.x
+    memoryMB: 256
+    architecture: arm64
+  rovo:
+    tag: shipco
+    description: Release risk with evidence from Jira, Confluence and Bitbucket
+    keywords:
+      - release-risk
+      - decision-trace
+      - code-owner
+
+modules:
+  jira:issuePanel:
+    - key: ship-confidence-issue-panel
+      resource: issue-panel
+      resolver:
+        function: issuePanelResolverFunction
+      title: Ship Confidence
+
+  confluence:macro:
+    - key: ship-confidence-macro
+      resource: macro
+      resolver:
+        function: macroResolverFunction
+      title: Release confidence
+      description: Shows the release risk of a Jira version with evidence links.
+
+  function:
+    - key: issuePanelResolverFunction
+      handler: index.issuePanelResolver
+    - key: macroResolverFunction
+      handler: index.macroResolver
+    - key: releaseRiskActionFunction
+      handler: index.releaseRiskAction
+    - key: traceDecisionActionFunction
+      handler: index.traceDecisionAction
+    - key: findOwnerActionFunction
+      handler: index.findOwnerAction
+
+  action:
+    - key: get-release-risk
+      name: Get release risk
+      function: releaseRiskActionFunction
+      actionVerb: GET
+      description: >
+        Score the ship risk of a Jira version from unresolved blockers, overdue and
+        unassigned work, and return a Jira issue link for every risk factor.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: Jira project key, for example SHIP
+        versionName:
+          title: Version name
+          type: string
+          required: true
+          description: Jira version name exactly as it appears in fixVersion, for example 2.4.0
+        includeDoneIssues:
+          title: Include done issues
+          type: boolean
+          required: false
+          description: Include completed issues in the totals (default false)
+
+    - key: trace-decision
+      name: Trace decision
+      function: traceDecisionActionFunction
+      actionVerb: GET
+      description: >
+        Find the Confluence pages that record why a decision was made and quote the
+        decision sentence together with the page link.
+      inputs:
+        topic:
+          title: Topic
+          type: string
+          required: true
+          description: Subject to trace, for example rollback policy for billing service
+        spaceKeys:
+          title: Space keys
+          type: string
+          required: false
+          description: Comma-separated Confluence space keys to restrict the search (optional)
+        maxPages:
+          title: Max pages
+          type: integer
+          required: false
+          description: How many decision documents to return, 1-10 (default 5)
+
+    - key: find-owner
+      name: Find owner
+      function: findOwnerActionFunction
+      actionVerb: GET
+      description: >
+        Recommend who owns a code area from Bitbucket commit and merged pull request
+        history, and return the commits used as evidence.
+      inputs:
+        area:
+          title: Area
+          type: string
+          required: true
+          description: Code area, module or path fragment, for example billing/invoice
+        repository:
+          title: Repository
+          type: string
+          required: false
+          description: Bitbucket repository slug; when omitted the configured default is used
+        maxCandidates:
+          title: Max candidates
+          type: integer
+          required: false
+          description: How many owner candidates to return, 1-5 (default 3)
+
+  rovo:mcp:
+    - key: ship-confidence-mcp
+      name: Ship Confidence
+      tools:
+        - get-release-risk
+        - trace-decision
+        - find-owner
+
+  rovo:skill:
+    - key: release-confidence-triage
+      source:
+        dir: skills/release-confidence-triage
+      dependencies:
+        tools:
+          - get-release-risk
+          - trace-decision
+          - find-owner
+
+  rovo:agent:
+    - key: ship-confidence-agent
+      name: Release confidence
+      description: Answers why a release is risky, who decided it, and who owns the code.
+      prompt: |
+        You are the release confidence assistant for a software team.
+        When someone asks whether a release can ship, call get-release-risk and read
+        back the score, the level and the factors with their Jira issue links.
+        When someone asks why a decision was made, call trace-decision and quote the
+        page sentence with its link; never answer a decision question from memory.
+        When someone asks who owns an area, call find-owner and name the owner with
+        the commits that support the answer.
+        If a tool returns status "error", say what is missing instead of guessing.
+      conversationStarters:
+        - Why is our next release risky?
+        - Who decided the rollback policy?
+        - Who owns billing/invoice?
+      actions:
+        - get-release-risk
+        - trace-decision
+        - find-owner
+      skills:
+        - release-confidence-triage
+
+resources:
+  - key: issue-panel
+    path: src/ui/issue-panel.tsx
+  - key: macro
+    path: src/ui/macro.tsx
+
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - read:confluence-content.all
+    - read:confluence-space.summary
+    - search:confluence
+    - read:repository:bitbucket
+  external:
+    fetch:
+      backend:
+        - 'https://api.bitbucket.org'
