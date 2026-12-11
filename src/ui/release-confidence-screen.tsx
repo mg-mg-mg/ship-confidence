@@ -19,7 +19,11 @@ function DecisionEvidence({ result }: { readonly result: ReleaseConfidence['deci
             <Text weight="bold">
               <Link href={decision.url} openNewTab>{decision.title}</Link>
             </Text>
-            <Text>{`“${decision.quote}”`}</Text>
+            {decision.quote.length > 0 ? (
+              <Text>{`“${decision.quote}”`}</Text>
+            ) : (
+              <Text size="small">No decision sentence could be quoted from this page; open it to read the decision.</Text>
+            )}
             <Text size="small">{`Space ${decision.spaceKey} · Last updated ${decision.lastUpdated} · Relevance ${Math.round(decision.relevance * 100)}%`}</Text>
           </Stack>
         ))

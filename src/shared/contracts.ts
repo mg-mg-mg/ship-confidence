@@ -209,8 +209,11 @@ export const DecisionCandidateSchema = z
     url: z.url(),
     lastUpdated: z.iso.datetime(),
     lastUpdatedBy: z.string().min(1).max(200).optional(),
-    /** Verbatim sentence(s) from the page body supporting the decision. */
-    quote: z.string().min(1).max(1200),
+    /**
+     * Verbatim sentence(s) from the page body supporting the decision. Empty when
+     * the page records the decision in its title but has no supporting prose.
+     */
+    quote: z.string().max(1200),
     /** 0-1; how strongly the page answers the topic. */
     relevance: z.number().min(0).max(1),
     matchedSignals: z.array(z.string().min(1)).max(20),

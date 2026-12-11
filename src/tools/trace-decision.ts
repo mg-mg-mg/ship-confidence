@@ -44,6 +44,12 @@ export async function traceDecision(rawInput: unknown, deps: TraceDecisionDeps):
         `Searched ${pages.length} page(s) but none reads as a decision record; the answer may live in chat or a meeting note.`,
       );
     }
+    const unquoted = decisions.filter((decision) => decision.quote.length === 0).length;
+    if (unquoted > 0) {
+      limitations.push(
+        `${unquoted} page(s) matched but hold no sentence that quotes the decision; open the page to read it.`,
+      );
+    }
     limitations.push('Quotes are extracted from Confluence page bodies; confirm the page version before quoting formally.');
 
     const validated = DecisionTraceResultSchema.safeParse({

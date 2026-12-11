@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createConfluenceGateway } from '../src/services/confluence';
+import { createConfluenceGateway, toPlainText } from '../src/services/confluence';
 import type { HttpResponseLike } from '../src/services/http';
 import { traceDecision } from '../src/tools/trace-decision';
 
@@ -14,6 +14,29 @@ const SITE = 'https://site.atlassian.net';
 const LINKED_SITE = 'https://linked.atlassian.net';
 const QUERY = { topic: 'release confidence', candidateLimit: 10 };
 const BODY = { storage: { value: '<p>We decided to hold the release &amp; notify Support.</p>' } };
+
+/** Storage of the real ADR page: one decision sentence, then the app macro. */
+const MACRO_AFTER_PROSE = {
+  storage: {
+    value:
+      '<p>During the 1.0.0 release review we decided to roll back the billing release.</p>' +
+      '<ac:adf-extension><ac:adf-node type="extension"><ac:adf-node type="inline-extension"><ac:adf-node type="inline-extension-fallback"></ac:adf-node></ac:adf-node></ac:adf-node>' +
+      '<ac:adf-parameter key="guest-params">{}</ac:adf-parameter>' +
+      '<ac:adf-parameter key="extension-id"><ac:adf-parameter-value>ari:cloud:ecosystem::extension/f6d794f2-90f6-4d61-91af-4afa3c46d4ea/d50cfc5a/static/ship-confidence-macro</ac:adf-parameter-value></ac:adf-parameter>' +
+      '<ac:adf-fallback><p>KAN 1.0.0 46.3/100 HIGH</p></ac:adf-fallback></ac:adf-extension>',
+  },
+};
+
+/** A page that holds the macro and nothing else. */
+const MACRO_ONLY = {
+  storage: {
+    value:
+      '<ac:adf-extension><ac:adf-node type="extension"><ac:adf-parameter key="extension-id">' +
+      'ari:cloud:ecosystem::extension/f6d794f2-90f6-4d61-91af-4afa3c46d4ea/d50cfc5a/static/ship-confidence-macro' +
+      '</ac:adf-parameter><ac:adf-parameter key="guest-params">{}</ac:adf-parameter>' +
+      '<ac:adf-fallback></ac:adf-fallback></ac:adf-extension>',
+  },
+};
 
 function respond(payload: unknown): void {
   requestConfluence.mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve(payload) });
@@ -64,6 +87,57 @@ describe('Confluence decision evidence', () => {
       `${SITE}/wiki/spaces/ENG/pages/11`,
       `${SITE}/wiki/pages/viewpage.action?pageId=12`,
     ]);
+  });
+
+  it('keeps prose but drops the ADF nodes of a Confluence app macro', () => {
+    expect(toPlainText(MACRO_AFTER_PROSE.storage.value)).toBe(
+      'During the 1.0.0 release review we decided to roll back the billing release.',
+    );
+
+    const macroStorage = MACRO_AFTER_PROSE.storage.value.replace(/^<p>[^<]*<\/p>/u, '');
+    expect(toPlainText(macroStorage)).toBe('');
+  });
+
+  it('never quotes a macro extension id from a page that has no prose', async () => {
+    respond({ results: [{ id: '20', title: 'ADR-14 rollback policy for billing', space: { key: 'SHIP' }, body: MACRO_ONLY }] });
+
+    const result = await traceDecision({ topic: 'rollback policy' }, {
+      confluence: createConfluenceGateway(SITE),
+      now: () => new Date('2026-12-11T00:00:00.000Z'),
+    });
+
+    expect(result).toMatchObject({ status: 'ok', report: { decisions: [] } });
+    expect(JSON.stringify(result)).not.toContain('ari:cloud:ecosystem');
+    expect(JSON.stringify(result)).not.toContain('com.atlassian.ecosystem');
+  });
+
+  it('returns a matched page with an empty quote when its prose carries no decision', async () => {
+    respond({
+      results: [
+        {
+          id: '21',
+          title: 'ADR-14 rollback policy for billing',
+          space: { key: 'SHIP' },
+          body: { storage: { value: '<p>The team meets on Tuesdays.</p>' } },
+          version: { when: '2026-12-10T00:00:00.000Z' },
+        },
+      ],
+    });
+
+    const result = await traceDecision({ topic: 'rollback policy' }, {
+      confluence: createConfluenceGateway(SITE),
+      now: () => new Date('2026-12-11T00:00:00.000Z'),
+    });
+
+    expect(result).toMatchObject({
+      status: 'ok',
+      report: {
+        decisions: [{ pageId: '21', title: 'ADR-14 rollback policy for billing', quote: '' }],
+      },
+    });
+    if (result.status === 'ok') {
+      expect(result.report.limitations.join(' ')).toContain('hold no sentence that quotes the decision');
+    }
   });
 
   it('quotes readable page text and omits pages without a readable body', async () => {
