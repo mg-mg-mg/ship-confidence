@@ -4,6 +4,11 @@ app:
     name: nodejs22.x
     memoryMB: 256
     architecture: arm64
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
   rovo:
     tag: shipco
     description: Release risk with evidence from Jira, Confluence and Bitbucket

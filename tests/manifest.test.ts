@@ -36,6 +36,10 @@ const ManifestSchema = z
       .object({
         id: z.string().min(1),
         runtime: z.object({ name: z.string(), memoryMB: z.number().int(), architecture: z.string() }).loose(),
+        compatibility: z.object({
+          jira: z.object({ required: z.literal(true) }),
+          confluence: z.object({ required: z.literal(false) }),
+        }),
         rovo: z
           .object({
             tag: z.string().max(8),
@@ -106,6 +110,10 @@ const agent = manifest.modules['rovo:agent'][0];
 const skill = manifest.modules['rovo:skill'][0];
 
 describe('manifest.yml — structure', () => {
+  it('allows the Jira panel and Confluence macro to read across products', () => {
+    expect(manifest.app.compatibility).toEqual({ jira: { required: true }, confluence: { required: false } });
+  });
+
   it('declares the modules the challenge bonuses need', () => {
     expect(manifest.modules['jira:issuePanel'].length).toBeGreaterThan(0);
     expect(manifest.modules.macro.length).toBeGreaterThan(0);

@@ -22,6 +22,34 @@ rovo action ─┘            │
 Nothing in `domain/` imports `@forge/api`, so every scoring decision is testable
 without a site, and the same function is used by the panel, the agent and MCP.
 
+## One-screen release confidence
+
+The Jira panel calls `getReleaseConfidenceForIssue` and the Confluence macro calls
+`getReleaseConfidenceForMacro`. The resolver selects the Jira project and version
+using the existing bridge context and runs `get-release-risk`. It uses the version
+name and the highest-contribution factor codes to build a bounded decision topic.
+Release issue components take priority over labels when choosing up to two owner
+areas. The resolver uses the Jira issues from the risk lookup and considers
+evidence for higher-contribution factors before the remaining release issues.
+If there are no usable components or labels, it falls back to the strongest
+factor codes.
+
+After the risk report is ready, the resolver calls `trace-decision` and at most
+two `find-owner` lookups in parallel. It requests up to two decision pages and two
+candidates per area. Both surfaces validate the composite Zod payload and render
+it with the same Forge UI Kit component. The risk report, decision evidence, and
+owner recommendations each carry their own success or error status. An owner
+lookup can also fail independently within its area. A risk error prevents the
+decision lookup. Owner lookups can still run when the resolver already has issue
+areas. Jira work contributes to the ownership score and appears
+as Jira issue links. Commit and pull request counts represent repository activity,
+which the current Jira-backed lookup cannot verify.
+
+For example, a report for `SHIP 2.4.0` with an unresolved blocker can generate the
+topic `2.4.0 unresolved blocker` and an owner lookup for the `Billing` component.
+If Confluence refuses the search, the risk score and Billing recommendations
+remain visible beside the decision error.
+
 ## Release risk scoring (deterministic, no LLM)
 
 | Factor | Weight | Intensity rule |
@@ -62,8 +90,8 @@ companion app or a Forge Remote.
 ## Trust boundaries
 
 - Forge action payloads, bridge payloads and MCP tool inputs enter as `unknown`
-  and are parsed by the Zod schema in `shared/contracts.ts`; an invalid payload
-  becomes `{ status: "error", code: "invalid-input" }` before any API call.
+  and are parsed by the Zod schemas in `shared/contracts.ts`. An invalid payload
+  becomes a typed `invalid-input` error before any API call.
 - Every Atlassian response is parsed by `services/http.ts`. A shape change becomes
   a typed tool error, never an unhandled exception.
 - Every report is re-validated against its own contract before it leaves the app,

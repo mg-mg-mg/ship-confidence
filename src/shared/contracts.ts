@@ -359,3 +359,71 @@ export type OwnershipResult = z.output<typeof OwnershipResultSchema>;
 /** The Jira issue panel and the Confluence macro render the same release report. */
 export const PanelReportSchema = ReleaseRiskResultSchema;
 export type PanelReport = ReleaseRiskResult;
+
+/* -------------------------------------------------------------------------- */
+/* One-screen release confidence (Forge Bridge only)                           */
+/* -------------------------------------------------------------------------- */
+
+export const RELEASE_CONFIDENCE_LIMITS = Object.freeze({
+  decisionPages: 2,
+  ownerAreas: 2,
+  candidatesPerArea: 2,
+  errorMessageLength: 500,
+});
+
+const ConfidenceErrorResultSchema = z
+  .object({
+    status: z.literal('error'),
+    error: ToolErrorSchema.extend({
+      message: ToolErrorSchema.shape.message.max(RELEASE_CONFIDENCE_LIMITS.errorMessageLength),
+    }),
+  })
+  .strict();
+export type ConfidenceErrorResult = z.output<typeof ConfidenceErrorResultSchema>;
+
+const ConfidenceRiskResultSchema = z.discriminatedUnion('status', [
+  ReleaseRiskResultSchema.options[0],
+  ConfidenceErrorResultSchema,
+]);
+
+const ConfidenceDecisionResultSchema = z.discriminatedUnion('status', [
+  DecisionTraceResultSchema.options[0].extend({
+    report: DecisionTraceReportSchema.extend({
+      topic: TraceDecisionInputSchema.shape.topic,
+      decisions: DecisionTraceReportSchema.shape.decisions.max(RELEASE_CONFIDENCE_LIMITS.decisionPages),
+    }),
+  }),
+  ConfidenceErrorResultSchema,
+]);
+
+export const ConfidenceAreaResultSchema = z
+  .object({
+    area: FindOwnerInputSchema.shape.area,
+    result: z.discriminatedUnion('status', [
+      OwnershipResultSchema.options[0].extend({
+        report: OwnershipReportSchema.extend({
+          area: FindOwnerInputSchema.shape.area,
+          candidates: OwnershipReportSchema.shape.candidates.max(RELEASE_CONFIDENCE_LIMITS.candidatesPerArea),
+        }),
+      }),
+      ConfidenceErrorResultSchema,
+    ]),
+  })
+  .strict();
+
+export const ReleaseConfidenceSchema = z
+  .object({
+    risk: ConfidenceRiskResultSchema,
+    decisionEvidence: ConfidenceDecisionResultSchema,
+    ownerRecommendations: z.discriminatedUnion('status', [
+      z
+        .object({
+          status: z.literal('ok'),
+          areas: z.array(ConfidenceAreaResultSchema).max(RELEASE_CONFIDENCE_LIMITS.ownerAreas),
+        })
+        .strict(),
+      ConfidenceErrorResultSchema,
+    ]),
+  })
+  .strict();
+export type ReleaseConfidence = z.output<typeof ReleaseConfidenceSchema>;

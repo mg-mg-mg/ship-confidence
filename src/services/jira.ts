@@ -6,6 +6,7 @@ import { parseJsonResponse, type HttpResponseLike } from './http';
 
 const MAX_PAGES = 2;
 const PAGE_SIZE = 100;
+const RELEASE_ISSUE_FIELDS = 'summary,status,priority,issuetype,components,labels,assignee,duedate,updated,created';
 
 const JiraVersionSchema = z.object({
   id: z.string(),
@@ -29,6 +30,7 @@ const JiraIssueSchema = z.object({
     }),
     priority: z.object({ name: z.string() }).nullish(),
     issuetype: z.object({ name: z.string() }),
+    components: z.array(z.object({ name: z.string() })).nullish(),
     labels: z.array(z.string()).nullish(),
     assignee: z.object({ accountId: z.string().nullish() }).nullish(),
     duedate: z.string().nullish(),
@@ -131,11 +133,11 @@ export function createJiraGateway(siteBaseUrl: string): JiraGateway {
         const response: HttpResponseLike =
           token === null
             ? await api.asUser().requestJira(
-                route`/rest/api/3/search/jql?jql=${jql}&maxResults=${PAGE_SIZE}&fields=summary,status,priority,issuetype,labels,assignee,duedate,updated,created`,
+                route`/rest/api/3/search/jql?jql=${jql}&maxResults=${PAGE_SIZE}&fields=${RELEASE_ISSUE_FIELDS}`,
                 { headers: { Accept: 'application/json' } },
               )
             : await api.asUser().requestJira(
-                route`/rest/api/3/search/jql?jql=${jql}&maxResults=${PAGE_SIZE}&fields=summary,status,priority,issuetype,labels,assignee,duedate,updated,created&nextPageToken=${token}`,
+                route`/rest/api/3/search/jql?jql=${jql}&maxResults=${PAGE_SIZE}&fields=${RELEASE_ISSUE_FIELDS}&nextPageToken=${token}`,
                 { headers: { Accept: 'application/json' } },
               );
 
@@ -164,6 +166,8 @@ export function createJiraGateway(siteBaseUrl: string): JiraGateway {
               dueDate: fields.duedate ?? null,
               updatedAt: fields.updated ?? new Date(0).toISOString(),
               url: `${base}/browse/${issue.key}`,
+              components: fields.components?.map((component) => component.name) ?? [],
+              labels,
             },
             createdAt: fields.created ?? null,
           });

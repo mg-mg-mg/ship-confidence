@@ -23,6 +23,8 @@ export interface IssueSignal {
   readonly dueDate: string | null;
   readonly updatedAt: string;
   readonly url: string;
+  readonly components?: readonly string[];
+  readonly labels?: readonly string[];
 }
 
 export interface VersionSignal {

@@ -19,11 +19,8 @@ const SearchSchema = z.object({
       fields: z.object({
         summary: z.string(),
         updated: z.string().nullish(),
-        status: z.object({ name: z.string() }).nullish(),
         assignee: z.object({ accountId: z.string().nullish(), displayName: z.string().nullish() }).nullish(),
         reporter: z.object({ accountId: z.string().nullish(), displayName: z.string().nullish() }).nullish(),
-        components: z.array(z.object({ name: z.string() })).nullish(),
-        labels: z.array(z.string()).nullish(),
       }),
     }),
   ),
@@ -53,7 +50,7 @@ export function createJiraOwnershipGateway(siteBaseUrl: string): JiraOwnershipGa
       const term = escapeJql(area);
       const jql = `text ~ "${term}" OR component = "${term}" OR labels = "${term}" ORDER BY updated DESC`;
       const response: HttpResponseLike = await api.asUser().requestJira(
-        route`/rest/api/3/search/jql?jql=${jql}&maxResults=${MAX_ISSUES}&fields=summary,updated,status,assignee,reporter,components,labels`,
+        route`/rest/api/3/search/jql?jql=${jql}&maxResults=${MAX_ISSUES}&fields=summary,updated,assignee,reporter`,
         { headers: { Accept: 'application/json' } },
       );
       const payload: z.output<typeof SearchSchema> = await parseJsonResponse('Jira ownership search', response, SearchSchema);
@@ -62,19 +59,19 @@ export function createJiraOwnershipGateway(siteBaseUrl: string): JiraOwnershipGa
       for (const issue of payload.issues) {
         const person = issue.fields.assignee ?? issue.fields.reporter;
         const name = person?.displayName;
-        const updated = issue.fields.updated;
-        if (name === null || name === undefined || updated === null || updated === undefined) {
+        const updated = Date.parse(issue.fields.updated ?? '');
+        if (name === null || name === undefined || !Number.isFinite(updated)) {
           continue;
         }
         const base = baseUrlFrom(issue.self, siteBaseUrl);
-        const component = issue.fields.components?.[0]?.name;
         commits.push({
+          kind: 'jira-issue',
           hash: issue.key,
           authorName: name,
           authorAccountId: person?.accountId ?? null,
-          date: updated,
+          date: new Date(updated).toISOString(),
           message: `${issue.key} ${issue.fields.summary}`,
-          paths: [component ?? area],
+          paths: [area],
           url: `${base}/browse/${issue.key}`,
         });
       }

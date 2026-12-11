@@ -3,9 +3,9 @@
 **"Can we ship this release?" answered with evidence, not vibes.**
 
 Ship Confidence is an Atlassian Forge app that scores the risk of a Jira version
-from real work data, traces the Confluence page that recorded the decision behind
-each risk, and names who owns the area in Jira — then exposes all three as
-**Rovo actions, a Rovo agent, and an MCP server** any AI client can call.
+from work data, finds related Confluence decisions, and recommends owners from
+Jira work history. The Jira issue panel and Confluence macro show all three in
+one view. The same tools power the **Rovo actions, Rovo agent, and MCP server**.
 
 Built for **Codegeist 2026 — Apps for Software Teams**, targeting:
 
@@ -17,6 +17,19 @@ Built for **Codegeist 2026 — Apps for Software Teams**, targeting:
 
 No LLM calls are made from the app: scoring is deterministic and rule-based, so
 Forge LLM credits are not needed and every number is reproducible.
+
+## One-screen release confidence
+
+Open the Ship Confidence panel on a Jira issue or add the Release confidence
+macro to a Confluence page. The view shows the risk score, factors, and Jira
+evidence first. **Decision evidence** shows quoted passages from related
+Confluence pages. **Owner recommendations** shows candidates for up to two
+areas, with activity and evidence links. When a lookup fails, its section shows
+the error and the available results stay visible.
+
+For example, `SHIP 2.4.0` might show a 58/100 high-risk score with an unresolved
+blocker, a linked rollback decision from the `ENG` space, and a recommended owner
+for the `Billing` component with links to their Jira work.
 
 ## The three tools
 
