@@ -60,6 +60,10 @@ skills/release-confidence-triage/SKILL.md   rovo:skill playbook
 manifest.yml                Modules, actions, MCP server, agent, skill, scopes
 ```
 
+The manifest declares **multiple-app compatibility** (Jira required, Confluence
+optional) so the Confluence macro can read Jira through `api.asUser().requestJira`.
+Without that declaration, a Confluence-hosted function answers 404 for Jira routes.
+
 `manifest.yml` and `src/shared/contracts.ts` cannot drift: `tests/manifest.test.ts`
 converts each tool's Zod schema to JSON Schema and asserts that the manifest
 declares exactly the same input names, types and `required` flags, that every
@@ -95,6 +99,7 @@ npm run check
 forge login                 # Atlassian account with a developer site
 forge register              # writes the real app.id into manifest.yml
 forge variables set SHIP_CONFIDENCE_SITE_URL https://<site>.atlassian.net
+forge variables set SHIP_CONFIDENCE_PROJECT_KEY KAN   # default project for the macro/panel
 forge deploy --environment development
 forge install --site <site>.atlassian.net --product Jira --product Confluence
 forge tunnel                # optional: live function logs while developing

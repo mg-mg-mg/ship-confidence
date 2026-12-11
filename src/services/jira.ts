@@ -1,4 +1,4 @@
-import { requestJira, route } from '@forge/api';
+import api, { route } from '@forge/api';
 import { z } from 'zod';
 import type { IssueSignal, Priority, StatusCategory, VersionSignal } from '../domain/risk';
 import { GatewayError } from '../domain/errors';
@@ -96,7 +96,7 @@ interface CollectedIssue {
 export function createJiraGateway(siteBaseUrl: string): JiraGateway {
   return {
     async findUnreleasedVersion(projectKey: string): Promise<string | null> {
-      const response = await requestJira(route`/rest/api/3/project/${projectKey}/versions`, {
+      const response = await api.asUser().requestJira(route`/rest/api/3/project/${projectKey}/versions`, {
         headers: { Accept: 'application/json' },
       });
       const versions = await parseJsonResponse('Jira project versions', response, JiraVersionsSchema);
@@ -105,7 +105,7 @@ export function createJiraGateway(siteBaseUrl: string): JiraGateway {
     },
 
     async loadRelease(query: VersionIssueQuery): Promise<ReleaseSnapshot> {
-      const versionsResponse = await requestJira(route`/rest/api/3/project/${query.projectKey}/versions`, {
+      const versionsResponse = await api.asUser().requestJira(route`/rest/api/3/project/${query.projectKey}/versions`, {
         headers: { Accept: 'application/json' },
       });
       const versions: z.output<typeof JiraVersionsSchema> = await parseJsonResponse(
@@ -130,11 +130,11 @@ export function createJiraGateway(siteBaseUrl: string): JiraGateway {
       for (let page = 0; page < MAX_PAGES; page += 1) {
         const response: HttpResponseLike =
           token === null
-            ? await requestJira(
+            ? await api.asUser().requestJira(
                 route`/rest/api/3/search/jql?jql=${jql}&maxResults=${PAGE_SIZE}&fields=summary,status,priority,issuetype,labels,assignee,duedate,updated,created`,
                 { headers: { Accept: 'application/json' } },
               )
-            : await requestJira(
+            : await api.asUser().requestJira(
                 route`/rest/api/3/search/jql?jql=${jql}&maxResults=${PAGE_SIZE}&fields=summary,status,priority,issuetype,labels,assignee,duedate,updated,created&nextPageToken=${token}`,
                 { headers: { Accept: 'application/json' } },
               );

@@ -7,7 +7,7 @@ Hard deadline: **2026-12-23 05:00 KST**. Registration is already done on Devpost
 
 | Requirement | Where it lives | Status |
 | --- | --- | --- |
-| Forge app + at least one Atlassian product connected | `manifest.yml` (`jira:issuePanel`, `macro`), `src/services/*` | code ready, needs install on a dev site |
+| Forge app + at least one Atlassian product connected | `manifest.yml` (`jira:issuePanel`, `macro`), `src/services/*` | deployed and installed; Confluence macro verified live |
 | Best app with Atlassian MCP | `modules.rovo:mcp` (3 tools) | needs deploy + external MCP client capture |
 | Best Agents (Rovo) | `modules.rovo:agent`, `modules.rovo:skill` | needs deploy + a Rovo Studio demo |
 | Install link that judges can use | `forge install --site …` link | must be verified from a second Atlassian account |
@@ -23,7 +23,8 @@ forge deploy -e development
 forge install --site <dev-site> --product Jira --product Confluence
 ```
 
-1. Issue panel shows score, factors and evidence links on a real issue.
+1. Issue panel shows score, factors and evidence links on a real issue
+   (needs a company-managed project: team-managed projects do not render app issue panels).
 2. Confluence macro renders the same report for a configured project/version.
 3. `https://mcp.atlassian.com/forge/<appId>` answers all three tools from Claude.
 4. Rovo agent answers "Why is our next release risky?" with links.

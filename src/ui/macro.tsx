@@ -8,10 +8,13 @@ import { ReleaseRiskView } from './release-risk-view';
 const MacroContextSchema = z
   .object({
     extension: z.object({
-      config: z.object({
-        projectKey: z.string().min(1),
-        versionName: z.string().min(1),
-      }),
+      config: z
+        .object({
+          projectKey: z.string().min(1).optional(),
+          versionName: z.string().min(1).optional(),
+        })
+        .loose()
+        .optional(),
     }),
   })
   .loose();
@@ -33,14 +36,11 @@ function ReleaseRiskMacro(): ReactElement {
         const parsedContext = MacroContextSchema.safeParse(context);
         if (!parsedContext.success) {
           if (!cancelled) {
-            setState({
-              status: 'failed',
-              message: 'Set the project key and version in the macro configuration first.',
-            });
+            setState({ status: 'failed', message: 'This macro cannot read its configuration from the page context.' });
           }
           return;
         }
-        const response: unknown = await invoke('getReleaseRiskForMacro', parsedContext.data.extension.config);
+        const response: unknown = await invoke('getReleaseRiskForMacro', parsedContext.data.extension.config ?? {});
         const report = PanelReportSchema.safeParse(response);
         if (!report.success) {
           if (!cancelled) {

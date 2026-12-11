@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { loadConfig } from '../config';
 import { IssuePanelContextSchema, MacroContextSchema, type PanelReport } from '../shared/contracts';
 import { getReleaseRisk } from '../tools/get-release-risk';
 import { parseOrError } from '../tools/validation';
@@ -60,9 +61,31 @@ export async function handleMacroRequest(request: unknown): Promise<PanelReport>
   if (!bridge.ok) {
     return { status: 'error', error: bridge.error };
   }
-  const context = parseOrError(MacroContextSchema, bridge.value.payload);
+  const context = parseOrError(MacroContextSchema, bridge.value.payload ?? {});
   if (!context.ok) {
     return { status: 'error', error: context.error };
   }
-  return await getReleaseRisk(context.value, releaseRiskDeps());
+
+  const appConfig = loadConfig();
+  const deps = releaseRiskDeps();
+  const projectKey = context.value.projectKey ?? appConfig.projectKey;
+  try {
+    const versionName = context.value.versionName ?? (await deps.jira.findUnreleasedVersion(projectKey));
+    if (versionName === null) {
+      return {
+        status: 'error',
+        error: { code: 'not-found', message: `Project ${projectKey} has no unreleased version`, retryable: false },
+      };
+    }
+    return await getReleaseRisk({ projectKey, versionName }, deps);
+  } catch (error) {
+    return {
+      status: 'error',
+      error: {
+        code: 'upstream-failure',
+        message: error instanceof Error ? error.message : 'Unknown failure',
+        retryable: false,
+      },
+    };
+  }
 }

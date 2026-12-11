@@ -1,4 +1,4 @@
-import { requestJira, route } from '@forge/api';
+import api, { route } from '@forge/api';
 import { z } from 'zod';
 import type { CommitSignal, OwnershipSignals } from '../domain/ownership';
 import { parseJsonResponse, type HttpResponseLike } from './http';
@@ -52,7 +52,7 @@ export function createJiraOwnershipGateway(siteBaseUrl: string): JiraOwnershipGa
     async loadSignals(area: string): Promise<OwnershipSignals> {
       const term = escapeJql(area);
       const jql = `text ~ "${term}" OR component = "${term}" OR labels = "${term}" ORDER BY updated DESC`;
-      const response: HttpResponseLike = await requestJira(
+      const response: HttpResponseLike = await api.asUser().requestJira(
         route`/rest/api/3/search/jql?jql=${jql}&maxResults=${MAX_ISSUES}&fields=summary,updated,status,assignee,reporter,components,labels`,
         { headers: { Accept: 'application/json' } },
       );

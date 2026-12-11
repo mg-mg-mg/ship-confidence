@@ -317,10 +317,15 @@ export const IssuePanelContextSchema = z
   .strict();
 export type IssuePanelContext = z.output<typeof IssuePanelContextSchema>;
 
+/**
+ * Confluence macro context. Both fields are optional: a macro inserted without
+ * configuration falls back to the project and the next unreleased version, so
+ * the page renders something useful instead of an error.
+ */
 export const MacroContextSchema = z
   .object({
-    versionName: z.string().min(1).max(120),
-    projectKey: ProjectKeySchema,
+    projectKey: ProjectKeySchema.optional(),
+    versionName: z.string().min(1).max(120).optional(),
   })
   .strict();
 export type MacroContext = z.output<typeof MacroContextSchema>;
