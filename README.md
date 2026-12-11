@@ -7,6 +7,15 @@ from work data, finds related Confluence decisions, and recommends owners from
 Jira work history. The Jira issue panel and Confluence macro show all three in
 one view. The same tools power the **Rovo actions, Rovo agent, and MCP server**.
 
+## Try it in two minutes (judges)
+
+1. **Install the app** — [Install Ship Confidence](https://developer.atlassian.com/console/install/f6d794f2-90f6-4d61-91af-4afa3c46d4ea?signature=AYABeJiZ624z8TVGcrRQJoegy%2FgAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBia%2FdqQvdf5qZ8rcl%2BM24vwAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDH4k%2F8jaE4297AsNcgIBEIA7BV1M8PQ4pyXrrnLJBLQxAJaajDIQlfg%2FDtHGEL5PwqP8%2B8iYmklLEZVXqotwPn3Q0W7EWHpomOCskfMAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgGFJ1aj9lu7834hpn3gve7NAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMUqNpnsocjYIVSGzfAgEQgDtBsdF8vqPgoNO0LjK5MLlUDrE3TpWvSJ2MEmxUSDt05y8RANzgrCxFOgu6DQdsLDEltF8WpSK7YMdu4QAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAYkTusHb5NgdKeuxHnEXVioAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAwdNZilavWVAI0LILwCARCAO%2FW85Yq6Y62HAG%2FqXha07yu%2BGdPYFDoMwNZzvGA9B0AO4u6rCAm%2BXYIsuz2xpA04AV5B962jKIHaWqemAgAAAAAMAAAQAAAAAAAAAAAAAAAAACQr2SmP%2BY4d5nBD95eaKGb%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADICGA56Y9Lv2bfNEnF1y04bJJwaBN3VStx8lQP1SrHsrxdOQEObScSZZ%2FRXlZ2bSRqf3Z2dJ6LWhcBLthSTrhVubtI%3D&product=jira&product=confluence) — distribution is *Sharing with anyone*, so any site admin can install it. Jira is required, Confluence optional; the app asks for five read-only scopes.
+2. **Enable its MCP tools on the site** — Atlassian Administration → **Connected apps** → *Ship Confidence* → **View app details** → **Tools** → **Enable tools**. Exposure is off by default on every site.
+3. **Connect an MCP client** — `https://mcp.atlassian.com/forge/f6d794f2-90f6-4d61-91af-4afa3c46d4ea`. The client opens Atlassian's consent screen; choose the site and approve.
+4. **See it in the products** — in Jira open an issue and choose **App actions → Ship Confidence**, or insert the **Release confidence** macro on a Confluence page.
+
+Step-by-step screenshots and troubleshooting: [`docs/judge-install-and-mcp.md`](docs/judge-install-and-mcp.md).
+
 Built for **Codegeist 2026 — Apps for Software Teams**, targeting:
 
 | Track | How this repo targets it |
@@ -131,6 +140,11 @@ Forge variables are read in `src/config.ts` and validated with Zod.
 claude mcp add --transport http ship-confidence https://mcp.atlassian.com/forge/<appId>
 ```
 
+This path is verified end to end on a Free-plan site: an MCP client completes the OAuth 2.1
+consent, `tools/list` returns `get-release-risk`, `trace-decision` and `find-owner`, and each
+`tools/call` returns the same report the panel shows — including clickable issue evidence
+(`docs/verification.md` has the requests, responses and the two bugs the check found).
+
 ## Live demo site
 
 `https://ship-confidence.atlassian.net` runs app **2.5.0** on Jira + Confluence (Free
@@ -139,8 +153,8 @@ plan). The company-managed project **`SHIP`** (*Ship Confidence Release*) carrie
 data (47/100 · HIGH). In the 2026 issue view an app panel is opt-in per work item:
 **••• → View app actions → Ship Confidence**, after which a Jira administrator can pick
 **Show for all work items** to make it the default. `docs/verification.md` records the
-numbers, the screenshots in `evidence/`, and what is still unverified (Rovo Chat and MCP
-exposure need a paid plan).
+numbers, the screenshots in `evidence/`, and what is still unverified (Rovo Chat and Rovo
+Studio need a paid plan; the MCP server itself is verified on Free).
 
 ## Known limits (also returned at runtime in `limitations`)
 
