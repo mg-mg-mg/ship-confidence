@@ -49,9 +49,15 @@ is returned as `quote` so the agent quotes instead of paraphrasing.
 
 ## Ownership inference
 
-Commits weigh 1, merged pull requests 1.6, each decayed with a 180-day half-life.
-Full confidence is reached at 6 weighted touches, so the score reflects
-"maintainer of this area now", not lifetime commit count.
+Each Jira issue that mentions the area is a touch weighing 1 (a merged pull
+request would weigh 1.6), decayed with a 180-day half-life. Full confidence is
+reached at 6 weighted touches, so the score reflects "who works this area now",
+not lifetime issue count.
+
+The Bitbucket adapter exists in the challenge design but not in the deployed
+manifest: Forge refuses to combine Bitbucket workspace scopes with Jira and
+Confluence site scopes in one app (ECO-329), so commit-level ownership needs a
+companion app or a Forge Remote.
 
 ## Trust boundaries
 

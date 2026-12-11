@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GatewayError } from '../src/domain/errors';
 import type { PageSignal } from '../src/domain/decision';
 import type { IssueSignal } from '../src/domain/risk';
-import type { BitbucketGateway } from '../src/services/bitbucket';
+import type { JiraOwnershipGateway } from '../src/services/jira-ownership';
 import type { ConfluenceGateway } from '../src/services/confluence';
 import type { JiraGateway, ReleaseSnapshot } from '../src/services/jira';
 import { findOwner } from '../src/tools/find-owner';
@@ -144,7 +144,7 @@ describe('traceDecision', () => {
 
 describe('findOwner', () => {
   it('returns the owner candidates with commit evidence', async () => {
-    const bitbucket: BitbucketGateway = {
+    const owners: JiraOwnershipGateway = {
       loadSignals: () =>
         Promise.resolve({
           commits: [
@@ -164,14 +164,13 @@ describe('findOwner', () => {
 
     const result = await findOwner(
       { area: 'billing/invoice', maxCandidates: 2 },
-      { bitbucketFor: () => bitbucket, now: () => NOW, defaultRepository: 'repo' },
+      { owners, now: () => NOW },
     );
 
     expect(result.status).toBe('ok');
     if (result.status !== 'ok') {
       throw new Error('expected an ok result');
     }
-    expect(result.report.repository).toBe('repo');
     expect(result.report.candidates[0]?.displayName).toBe('Mingyun Chae');
     expect(result.report.candidates[0]?.evidence[0]?.id).toBe('c0ffee');
   });
@@ -180,9 +179,8 @@ describe('findOwner', () => {
     const result = await findOwner(
       { area: 'x' },
       {
-        bitbucketFor: () => ({ loadSignals: () => Promise.reject(new Error('must not be called')) }),
+        owners: { loadSignals: () => Promise.reject(new Error('must not be called')) },
         now: () => NOW,
-        defaultRepository: 'repo',
       },
     );
     expect(result.status).toBe('error');

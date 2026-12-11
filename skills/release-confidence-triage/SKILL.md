@@ -1,6 +1,6 @@
 ---
 name: release-confidence-triage
-description: Triages a release question end to end - scores the risk of a Jira version, traces the Confluence page that recorded the decision behind it, and names the Bitbucket owner of the code area - using the three Ship Confidence tools in order.
+description: Triages a release question end to end - scores the risk of a Jira version, traces the Confluence page that recorded the decision behind it, and names who owns the area in Jira - using the three Ship Confidence tools in order.
 allowed-tools: get-release-risk trace-decision find-owner
 ---
 
@@ -16,7 +16,7 @@ risky, who decided a policy, or who owns a part of the codebase.
 2. **Trace the decision** behind the biggest factor. Take the wording of that
    factor (for example "rollback policy") and call `trace-decision`.
 3. **Name an owner** for the area the factor touches. Call `find-owner` with a
-   path fragment such as `billing/invoice`.
+   component, label or path fragment such as `billing/invoice`.
 4. Answer with the score first, then one short line per factor that links the
    Jira issue, the Confluence quote and the owner.
 
@@ -31,7 +31,7 @@ risky, who decided a policy, or who owns a part of the codebase.
 - `trace-decision` returns `relevance` between 0 and 1. Treat anything below 0.4
   as a weak match and say so. Quote `quote` verbatim with `url`.
 - `find-owner` returns a `score` per candidate. Above 0.6 is a strong owner;
-  below 0.3 say that ownership is unclear and show the commits you found.
+  below 0.3 say that ownership is unclear and show the issues you found.
 
 ## Handling errors
 

@@ -127,13 +127,7 @@ export const FindOwnerInputSchema = z
       .string()
       .min(2)
       .max(200)
-      .describe('Code area, module or path fragment, for example "billing/invoice"'),
-    repository: z
-      .string()
-      .min(1)
-      .max(200)
-      .optional()
-      .describe('Bitbucket repository slug; when omitted the workspace default is used'),
+      .describe('Code area, component name or label, for example "billing/invoice"'),
     maxCandidates: z
       .number()
       .int()

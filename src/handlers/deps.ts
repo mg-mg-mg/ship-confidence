@@ -1,7 +1,7 @@
 import { loadConfig } from '../config';
-import { createBitbucketGateway } from '../services/bitbucket';
 import { createConfluenceGateway } from '../services/confluence';
 import { createJiraGateway } from '../services/jira';
+import { createJiraOwnershipGateway } from '../services/jira-ownership';
 import type { FindOwnerDeps } from '../tools/find-owner';
 import type { GetReleaseRiskDeps } from '../tools/get-release-risk';
 import type { TraceDecisionDeps } from '../tools/trace-decision';
@@ -27,12 +27,7 @@ export function traceDecisionDeps(env: Env = process.env): TraceDecisionDeps {
 export function findOwnerDeps(env: Env = process.env): FindOwnerDeps {
   const config = loadConfig(env);
   return {
-    bitbucketFor: (repositorySlug?: string) =>
-      createBitbucketGateway({
-        workspace: config.bitbucketWorkspace,
-        repositorySlug: repositorySlug ?? config.bitbucketRepoSlug,
-      }),
+    owners: createJiraOwnershipGateway(config.siteUrl),
     now: () => new Date(),
-    defaultRepository: config.bitbucketRepoSlug,
   };
 }

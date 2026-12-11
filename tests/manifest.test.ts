@@ -50,7 +50,7 @@ const ManifestSchema = z
         'jira:issuePanel': z.array(
           z.object({ key: z.string(), resource: z.string(), resolver: z.object({ function: z.string() }).loose(), title: z.string() }).loose(),
         ),
-        'confluence:macro': z.array(
+        macro: z.array(
           z.object({ key: z.string(), resource: z.string(), resolver: z.object({ function: z.string() }).loose(), title: z.string() }).loose(),
         ),
         function: z.array(FunctionSchema),
@@ -108,7 +108,7 @@ const skill = manifest.modules['rovo:skill'][0];
 describe('manifest.yml — structure', () => {
   it('declares the modules the challenge bonuses need', () => {
     expect(manifest.modules['jira:issuePanel'].length).toBeGreaterThan(0);
-    expect(manifest.modules['confluence:macro'].length).toBeGreaterThan(0);
+    expect(manifest.modules.macro.length).toBeGreaterThan(0);
     expect(mcp).toBeDefined();
     expect(agent).toBeDefined();
     expect(skill).toBeDefined();
@@ -125,7 +125,7 @@ describe('manifest.yml — structure', () => {
     const referenced = [
       ...manifest.modules.action.map((action) => action.function),
       ...manifest.modules['jira:issuePanel'].map((panel) => panel.resolver.function),
-      ...manifest.modules['confluence:macro'].map((macro) => macro.resolver.function),
+      ...manifest.modules.macro.map((macro) => macro.resolver.function),
     ];
     for (const key of referenced) {
       expect(functions.has(key)).toBe(true);

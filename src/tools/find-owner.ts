@@ -5,13 +5,12 @@ import {
 } from '../shared/contracts';
 import { rankOwners } from '../domain/ownership';
 import { toToolError } from '../domain/errors';
-import type { BitbucketGateway } from '../services/bitbucket';
+import type { JiraOwnershipGateway } from '../services/jira-ownership';
 import { parseOrError } from './validation';
 
 export interface FindOwnerDeps {
-  readonly bitbucketFor: (repositorySlug?: string) => BitbucketGateway;
+  readonly owners: JiraOwnershipGateway;
   readonly now: () => Date;
-  readonly defaultRepository: string;
 }
 
 /**
@@ -26,9 +25,7 @@ export async function findOwner(rawInput: unknown, deps: FindOwnerDeps): Promise
   const input = parsed.value;
 
   try {
-    const repository = input.repository ?? deps.defaultRepository;
-    const gateway = deps.bitbucketFor(input.repository);
-    const signals = await gateway.loadSignals(input.area);
+    const signals = await deps.owners.loadSignals(input.area);
     const now = deps.now().toISOString();
     const drafts = rankOwners(signals, { area: input.area, now, maxCandidates: input.maxCandidates });
 
@@ -68,18 +65,15 @@ export async function findOwner(rawInput: unknown, deps: FindOwnerDeps): Promise
 
     const limitations: string[] = [];
     if (signals.commits.length === 0 && signals.pullRequests.length === 0) {
-      limitations.push('No commit or merged pull request touched this area in the fetched window.');
+      limitations.push('No Jira issue mentioning this area was found in the fetched window.');
     }
-    if (signals.pullRequests.length > 0) {
-      limitations.push('Pull request paths come from the most recent 8 merged pull requests only.');
-    }
-    limitations.push('Ownership is inferred from history, not from Jira ownership fields or Teamwork Graph.');
+    limitations.push('Ownership is inferred from Jira issue assignees and reporters ordered by last update.');
+    limitations.push('Bitbucket history is not read: Forge rejects a manifest that mixes Bitbucket workspace scopes with Jira site scopes.');
 
     const validated = OwnershipResultSchema.safeParse({
       status: 'ok',
       report: {
         area: input.area,
-        ...(repository.length === 0 ? {} : { repository }),
         candidates,
         generatedAt: now,
         limitations,

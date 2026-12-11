@@ -1,7 +1,5 @@
 app:
-  # Replace with the app id printed by `forge register` (kept as a placeholder so the
-  # repository is importable before the Atlassian developer account step is finished).
-  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000
+  id: ari:cloud:ecosystem::app/f6d794f2-90f6-4d61-91af-4afa3c46d4ea
   runtime:
     name: nodejs22.x
     memoryMB: 256
@@ -18,38 +16,42 @@ modules:
   jira:issuePanel:
     - key: ship-confidence-issue-panel
       resource: issue-panel
+      render: native
       resolver:
-        function: issuePanelResolverFunction
+        function: issuePanelResolver
       title: Ship Confidence
+      icon: resource:assets;icon.svg
 
-  confluence:macro:
+  macro:
     - key: ship-confidence-macro
       resource: macro
+      render: native
       resolver:
-        function: macroResolverFunction
+        function: macroResolver
       title: Release confidence
       description: Shows the release risk of a Jira version with evidence links.
+      icon: resource:assets;icon.svg
 
   function:
-    - key: issuePanelResolverFunction
+    - key: issuePanelResolver
       handler: index.issuePanelResolver
-    - key: macroResolverFunction
+    - key: macroResolver
       handler: index.macroResolver
-    - key: releaseRiskActionFunction
+    - key: riskAction
       handler: index.releaseRiskAction
-    - key: traceDecisionActionFunction
+    - key: decisionAction
       handler: index.traceDecisionAction
-    - key: findOwnerActionFunction
+    - key: ownerAction
       handler: index.findOwnerAction
 
   action:
     - key: get-release-risk
       name: Get release risk
-      function: releaseRiskActionFunction
+      function: riskAction
       actionVerb: GET
       description: >
-        Score the ship risk of a Jira version from unresolved blockers, overdue and
-        unassigned work, and return a Jira issue link for every risk factor.
+        Score the ship risk of a Jira version from unresolved blockers, overdue
+        and unassigned work, and return a Jira issue link for every risk factor.
       inputs:
         projectKey:
           title: Project key
@@ -60,7 +62,8 @@ modules:
           title: Version name
           type: string
           required: true
-          description: Jira version name exactly as it appears in fixVersion, for example 2.4.0
+          description: Jira version name exactly as it appears in fixVersion, for example
+            2.4.0
         includeDoneIssues:
           title: Include done issues
           type: boolean
@@ -69,11 +72,11 @@ modules:
 
     - key: trace-decision
       name: Trace decision
-      function: traceDecisionActionFunction
+      function: decisionAction
       actionVerb: GET
       description: >
-        Find the Confluence pages that record why a decision was made and quote the
-        decision sentence together with the page link.
+        Find the Confluence pages that record why a decision was made and quote
+        the decision sentence together with the page link.
       inputs:
         topic:
           title: Topic
@@ -84,7 +87,8 @@ modules:
           title: Space keys
           type: string
           required: false
-          description: Comma-separated Confluence space keys to restrict the search (optional)
+          description: Comma-separated Confluence space keys to restrict the search
+            (optional)
         maxPages:
           title: Max pages
           type: integer
@@ -93,22 +97,17 @@ modules:
 
     - key: find-owner
       name: Find owner
-      function: findOwnerActionFunction
+      function: ownerAction
       actionVerb: GET
       description: >
-        Recommend who owns a code area from Bitbucket commit and merged pull request
-        history, and return the commits used as evidence.
+        Recommend who owns an area from Jira issue history (assignees and
+        reporters) and return the issues used as evidence.
       inputs:
         area:
           title: Area
           type: string
           required: true
-          description: Code area, module or path fragment, for example billing/invoice
-        repository:
-          title: Repository
-          type: string
-          required: false
-          description: Bitbucket repository slug; when omitted the configured default is used
+          description: Code area, component name or label, for example billing/invoice
         maxCandidates:
           title: Max candidates
           type: integer
@@ -136,7 +135,7 @@ modules:
   rovo:agent:
     - key: ship-confidence-agent
       name: Release confidence
-      description: Answers why a release is risky, who decided it, and who owns the code.
+      description: Answers why a release is risky, who decided it, and who owns the area.
       prompt: |
         You are the release confidence assistant for a software team.
         When someone asks whether a release can ship, call get-release-risk and read
@@ -144,7 +143,7 @@ modules:
         When someone asks why a decision was made, call trace-decision and quote the
         page sentence with its link; never answer a decision question from memory.
         When someone asks who owns an area, call find-owner and name the owner with
-        the commits that support the answer.
+        the Jira issues that support the answer.
         If a tool returns status "error", say what is missing instead of guessing.
       conversationStarters:
         - Why is our next release risky?
@@ -162,6 +161,8 @@ resources:
     path: src/ui/issue-panel.tsx
   - key: macro
     path: src/ui/macro.tsx
+  - key: assets
+    path: static
 
 permissions:
   scopes:
@@ -170,8 +171,3 @@ permissions:
     - read:confluence-content.all
     - read:confluence-space.summary
     - search:confluence
-    - read:repository:bitbucket
-  external:
-    fetch:
-      backend:
-        - 'https://api.bitbucket.org'

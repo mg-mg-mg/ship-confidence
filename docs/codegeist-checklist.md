@@ -7,7 +7,7 @@ Hard deadline: **2026-12-23 05:00 KST**. Registration is already done on Devpost
 
 | Requirement | Where it lives | Status |
 | --- | --- | --- |
-| Forge app + at least one Atlassian product connected | `manifest.yml` (`jira:issuePanel`, `confluence:macro`), `src/services/*` | code ready, needs install on a dev site |
+| Forge app + at least one Atlassian product connected | `manifest.yml` (`jira:issuePanel`, `macro`), `src/services/*` | code ready, needs install on a dev site |
 | Best app with Atlassian MCP | `modules.rovo:mcp` (3 tools) | needs deploy + external MCP client capture |
 | Best Agents (Rovo) | `modules.rovo:agent`, `modules.rovo:skill` | needs deploy + a Rovo Studio demo |
 | Install link that judges can use | `forge install --site …` link | must be verified from a second Atlassian account |

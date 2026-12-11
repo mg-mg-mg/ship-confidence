@@ -4,14 +4,14 @@
 
 Ship Confidence is an Atlassian Forge app that scores the risk of a Jira version
 from real work data, traces the Confluence page that recorded the decision behind
-each risk, and names the Bitbucket owner of the code involved — then exposes all
-three as **Rovo actions, a Rovo agent, and an MCP server** any AI client can call.
+each risk, and names who owns the area in Jira — then exposes all three as
+**Rovo actions, a Rovo agent, and an MCP server** any AI client can call.
 
 Built for **Codegeist 2026 — Apps for Software Teams**, targeting:
 
 | Track | How this repo targets it |
 | --- | --- |
-| Apps for Software Teams (main) | Forge app with a Jira issue panel and a Confluence macro, reading Jira, Confluence and Bitbucket |
+| Apps for Software Teams (main) | Forge app with a Jira issue panel and a Confluence macro, reading Jira and Confluence |
 | Best app with Atlassian MCP | `rovo:mcp` module exposes the same three actions as MCP tools over `https://mcp.atlassian.com/forge/<appId>` |
 | Best Agents (Rovo) | `rovo:agent` + `rovo:skill` package a reusable release-triage playbook |
 
@@ -24,7 +24,7 @@ Forge LLM credits are not needed and every number is reproducible.
 | --- | --- | --- |
 | `get-release-risk` | How risky is version `X` of project `Y`, and why? | Jira versions + issue search |
 | `trace-decision` | Who decided this, when, and why? | Confluence content search |
-| `find-owner` | Who should we ask about this area? | Bitbucket commits + merged PRs |
+| `find-owner` | Who should we ask about this area? | Jira issue assignees and reporters |
 
 Every tool returns the same envelope, so an agent can never mistake a failure for
 an answer:
@@ -35,8 +35,8 @@ an answer:
 ```
 
 Each risk factor carries `evidence` links (Jira issue URLs), each decision carries
-a verbatim `quote` plus the page URL, and each owner candidate carries the commits
-and pull requests that justify the recommendation. `limitations` states what the
+a verbatim `quote` plus the page URL, and each owner candidate carries the Jira
+issues that justify the recommendation. `limitations` states what the
 data cannot prove instead of guessing.
 
 ## Architecture
@@ -47,10 +47,10 @@ src/
   domain/                   Pure, unit-tested logic (no Forge imports)
     risk.ts                 Deterministic release scoring (6 weighted factors)
     decision.ts             Decision-page ranking + quote extraction
-    ownership.ts            Recency-decayed ownership from commit/PR history
+    ownership.ts            Recency-decayed ownership from work history
     errors.ts               GatewayError + tool error mapping
   services/                 Atlassian adapters; every response parsed by Zod
-    jira.ts  confluence.ts  bitbucket.ts  http.ts
+    jira.ts  jira-ownership.ts  confluence.ts  http.ts
   tools/                    Tool orchestration: validate -> fetch -> score -> contract check
   handlers/                 Forge action handlers + bridge resolvers
   ui/                       Forge UI Kit screens (Jira issue panel, Confluence macro)
@@ -95,8 +95,6 @@ npm run check
 forge login                 # Atlassian account with a developer site
 forge register              # writes the real app.id into manifest.yml
 forge variables set SHIP_CONFIDENCE_SITE_URL https://<site>.atlassian.net
-forge variables set BITBUCKET_WORKSPACE <workspace>
-forge variables set BITBUCKET_REPO_SLUG <repository>
 forge deploy --environment development
 forge install --site <site>.atlassian.net --product Jira --product Confluence
 forge tunnel                # optional: live function logs while developing
@@ -119,13 +117,16 @@ claude mcp add --transport http ship-confidence https://mcp.atlassian.com/forge/
 
 - Issue search is capped at 200 issues per release (two pages).
 - Scope growth needs the version `startDate`; without it the factor is skipped.
-- Bitbucket pull-request paths come from the most recent 8 merged PRs.
-- Ownership is inferred from history only — no Teamwork Graph or Jira ownership
-  field is read yet.
+- Ownership is inferred from Jira issue assignees and reporters only. Bitbucket is
+  not read because Forge rejects a manifest that mixes Bitbucket workspace scopes
+  with Jira/Confluence site scopes ([ECO-329](https://jira.atlassian.com/browse/ECO-329));
+  a separate Bitbucket app or a Forge Remote is the supported route.
+- No Teamwork Graph read yet.
 
 ## Roadmap
 
 - Teamwork Graph integration for cross-product context (fourth bonus track).
+- A companion Bitbucket app (or Forge Remote) for commit-level ownership.
 - Release gate for Automation rules (`rovo:action` with `actionVerb: GET`).
 - Marketplace listing and reviewer ticket for the published-app bonus.
 

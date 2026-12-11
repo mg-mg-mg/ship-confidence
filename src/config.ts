@@ -10,29 +10,19 @@ import { z } from 'zod';
  */
 const EnvSchema = z.object({
   SHIP_CONFIDENCE_SITE_URL: z.url().default('https://example.atlassian.net'),
-  BITBUCKET_WORKSPACE: z.string().default(''),
-  BITBUCKET_REPO_SLUG: z.string().default(''),
 });
 
 export interface AppConfig {
   readonly siteUrl: string;
-  readonly bitbucketWorkspace: string;
-  readonly bitbucketRepoSlug: string;
 }
 
 export function loadConfig(env: Readonly<Record<string, string | undefined>>): AppConfig {
   const parsed = EnvSchema.safeParse({
     SHIP_CONFIDENCE_SITE_URL: env['SHIP_CONFIDENCE_SITE_URL'],
-    BITBUCKET_WORKSPACE: env['BITBUCKET_WORKSPACE'],
-    BITBUCKET_REPO_SLUG: env['BITBUCKET_REPO_SLUG'],
   });
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     throw new Error(`Invalid Forge configuration: ${issue === undefined ? 'unknown' : issue.message}`);
   }
-  return {
-    siteUrl: parsed.data.SHIP_CONFIDENCE_SITE_URL,
-    bitbucketWorkspace: parsed.data.BITBUCKET_WORKSPACE,
-    bitbucketRepoSlug: parsed.data.BITBUCKET_REPO_SLUG,
-  };
+  return { siteUrl: parsed.data.SHIP_CONFIDENCE_SITE_URL };
 }
