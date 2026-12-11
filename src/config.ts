@@ -1,28 +1,24 @@
 import { z } from 'zod';
+import { ProjectKeySchema, SiteUrlSchema } from './shared/contracts';
 
-/**
- * Runtime configuration for the Atlassian adapters.
- *
- * Forge has no portable "site URL" in the function context, and Bitbucket calls
- * need the workspace and repository the app is installed for, so both come from
- * Forge variables (`forge variables set`). Parsing them with Zod keeps a missing
- * or malformed variable from surfacing as an obscure 404 later.
- */
+const PLACEHOLDER_SITE_URL = 'https://example.atlassian.net';
+const PLACEHOLDER_HOSTNAME = new URL(PLACEHOLDER_SITE_URL).hostname;
+
 const EnvSchema = z.object({
-  SHIP_CONFIDENCE_SITE_URL: z.url().default('https://example.atlassian.net'),
-  SHIP_CONFIDENCE_PROJECT_KEY: z
-    .string()
-    .regex(/^[A-Z][A-Z0-9_]{1,9}$/)
-    .default('KAN'),
+  SHIP_CONFIDENCE_SITE_URL: SiteUrlSchema.optional(),
+  SHIP_CONFIDENCE_PROJECT_KEY: ProjectKeySchema.default('KAN'),
 });
 
 export interface AppConfig {
   readonly siteUrl: string;
-  /** Project used by the macro and the issue panel when no version is configured. */
+  /** Project used when the macro has no project configured. */
   readonly projectKey: string;
 }
 
-export function loadConfig(env: Readonly<Record<string, string | undefined>> = process.env): AppConfig {
+export function loadConfig(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+  contextSiteUrl?: string,
+): AppConfig {
   const parsed = EnvSchema.safeParse({
     SHIP_CONFIDENCE_SITE_URL: env['SHIP_CONFIDENCE_SITE_URL'],
     SHIP_CONFIDENCE_PROJECT_KEY: env['SHIP_CONFIDENCE_PROJECT_KEY'],
@@ -31,8 +27,12 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>> = p
     const issue = parsed.error.issues[0];
     throw new Error(`Invalid Forge configuration: ${issue === undefined ? 'unknown' : issue.message}`);
   }
+  // A configured site overrides Forge context. The placeholder is the last resort.
+  const siteUrl = [parsed.data.SHIP_CONFIDENCE_SITE_URL, SiteUrlSchema.safeParse(contextSiteUrl).data].find(
+    (url) => url !== undefined && new URL(url).hostname.replace(/\.$/u, '') !== PLACEHOLDER_HOSTNAME,
+  ) ?? PLACEHOLDER_SITE_URL;
   return {
-    siteUrl: parsed.data.SHIP_CONFIDENCE_SITE_URL,
+    siteUrl,
     projectKey: parsed.data.SHIP_CONFIDENCE_PROJECT_KEY,
   };
 }

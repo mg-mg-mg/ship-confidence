@@ -5,6 +5,7 @@ import type { IssueSignal } from '../domain/risk';
 import {
   ConfidenceAreaResultSchema,
   FindOwnerInputSchema,
+  ForgeResolverSiteContextSchema,
   IssuePanelContextSchema,
   MacroContextSchema,
   ProjectKeySchema,
@@ -22,7 +23,7 @@ import { findOwner } from '../tools/find-owner';
 import { getReleaseRiskWithIssues } from '../tools/get-release-risk';
 import { traceDecision } from '../tools/trace-decision';
 import { parseOrError } from '../tools/validation';
-import { releaseConfidenceDeps, type ReleaseConfidenceDeps } from './deps';
+import { createReleaseConfidenceDeps, type ReleaseConfidenceDeps } from './deps';
 
 /** Forge Bridge owns the outer request. The app validates the payload. */
 const BridgeRequestSchema = z.object({ payload: z.unknown() }).loose();
@@ -301,24 +302,29 @@ async function assembleConfidence({ risk, issues }: RiskWithIssues, deps: Releas
   };
 }
 
+function requestDeps(request: unknown): ReleaseConfidenceDeps {
+  const context = ForgeResolverSiteContextSchema.safeParse(request);
+  return createReleaseConfidenceDeps(context.data?.context.siteUrl);
+}
+
 export async function handlePanelRequest(request: unknown): Promise<PanelReport> {
-  return (await loadPanelRisk(request, releaseConfidenceDeps)).risk;
+  return (await loadPanelRisk(request, requestDeps(request))).risk;
 }
 
 export async function handleMacroRequest(request: unknown): Promise<PanelReport> {
-  return (await loadMacroRisk(request, releaseConfidenceDeps)).risk;
+  return (await loadMacroRisk(request, requestDeps(request))).risk;
 }
 
 export async function handlePanelConfidenceRequest(
   request: unknown,
-  deps: ReleaseConfidenceDeps = releaseConfidenceDeps,
+  deps: ReleaseConfidenceDeps = requestDeps(request),
 ): Promise<ReleaseConfidence> {
   return await assembleConfidence(await loadPanelRisk(request, deps), deps);
 }
 
 export async function handleMacroConfidenceRequest(
   request: unknown,
-  deps: ReleaseConfidenceDeps = releaseConfidenceDeps,
+  deps: ReleaseConfidenceDeps = requestDeps(request),
 ): Promise<ReleaseConfidence> {
   return await assembleConfidence(await loadMacroRisk(request, deps), deps);
 }

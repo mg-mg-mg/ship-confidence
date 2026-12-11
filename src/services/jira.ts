@@ -2,6 +2,7 @@ import api, { route } from '@forge/api';
 import { z } from 'zod';
 import type { IssueSignal, Priority, StatusCategory, VersionSignal } from '../domain/risk';
 import { GatewayError } from '../domain/errors';
+import { jiraIssueUrl } from './atlassian-links';
 import { parseJsonResponse, type HttpResponseLike } from './http';
 
 const MAX_PAGES = 2;
@@ -82,14 +83,6 @@ function toStatusCategory(key: string): StatusCategory {
   return 'todo';
 }
 
-function baseUrlFrom(self: string | null | undefined, fallback: string): string {
-  if (self === null || self === undefined) {
-    return fallback;
-  }
-  const index = self.indexOf('/rest/');
-  return index === -1 ? fallback : self.slice(0, index);
-}
-
 interface CollectedIssue {
   readonly signal: IssueSignal;
   readonly createdAt: string | null;
@@ -150,7 +143,6 @@ export function createJiraGateway(siteBaseUrl: string): JiraGateway {
           const fields = issue.fields;
           const labels = fields.labels ?? [];
           const priorityName = fields.priority?.name;
-          const base = baseUrlFrom(issue.self, siteBaseUrl);
           collected.push({
             signal: {
               key: issue.key,
@@ -165,7 +157,7 @@ export function createJiraGateway(siteBaseUrl: string): JiraGateway {
               assigneeId: fields.assignee?.accountId ?? null,
               dueDate: fields.duedate ?? null,
               updatedAt: fields.updated ?? new Date(0).toISOString(),
-              url: `${base}/browse/${issue.key}`,
+              url: jiraIssueUrl(issue.key, issue.self, siteBaseUrl),
               components: fields.components?.map((component) => component.name) ?? [],
               labels,
             },

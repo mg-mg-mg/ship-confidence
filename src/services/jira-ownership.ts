@@ -1,6 +1,7 @@
 import api, { route } from '@forge/api';
 import { z } from 'zod';
 import type { CommitSignal, OwnershipSignals } from '../domain/ownership';
+import { jiraIssueUrl } from './atlassian-links';
 import { parseJsonResponse, type HttpResponseLike } from './http';
 
 /**
@@ -36,14 +37,6 @@ function escapeJql(value: string): string {
   return value.replace(/["\\]/gu, ' ');
 }
 
-function baseUrlFrom(self: string | null | undefined, fallback: string): string {
-  if (self === null || self === undefined) {
-    return fallback;
-  }
-  const index = self.indexOf('/rest/');
-  return index === -1 ? fallback : self.slice(0, index);
-}
-
 export function createJiraOwnershipGateway(siteBaseUrl: string): JiraOwnershipGateway {
   return {
     async loadSignals(area: string): Promise<OwnershipSignals> {
@@ -63,7 +56,6 @@ export function createJiraOwnershipGateway(siteBaseUrl: string): JiraOwnershipGa
         if (name === null || name === undefined || !Number.isFinite(updated)) {
           continue;
         }
-        const base = baseUrlFrom(issue.self, siteBaseUrl);
         commits.push({
           kind: 'jira-issue',
           hash: issue.key,
@@ -72,7 +64,7 @@ export function createJiraOwnershipGateway(siteBaseUrl: string): JiraOwnershipGa
           date: new Date(updated).toISOString(),
           message: `${issue.key} ${issue.fields.summary}`,
           paths: [area],
-          url: `${base}/browse/${issue.key}`,
+          url: jiraIssueUrl(issue.key, issue.self, siteBaseUrl),
         });
       }
       return { commits, pullRequests: [] };

@@ -1,6 +1,7 @@
 import api, { route } from '@forge/api';
 import { z } from 'zod';
 import type { PageSignal } from '../domain/decision';
+import { isAtlassianApiGateway, parseHttpUrl } from './atlassian-links';
 import { parseJsonResponse } from './http';
 
 const ConfluenceSearchSchema = z.object({
@@ -76,26 +77,28 @@ function escapeCql(value: string): string {
   return value.replace(/["\\]/gu, ' ');
 }
 
-function parseHttpUrl(value: string | null | undefined): URL | null {
-  const url = URL.parse(value ?? '');
-  return url?.protocol === 'https:' || url?.protocol === 'http:' ? url : null;
-}
-
-function pageUrl(base: URL, webui: string | null | undefined, pageId: string): string {
+function pageUrl(base: URL, webui: string | null | undefined, pageId: string, siteBase: URL): string {
   const absolute = parseHttpUrl(webui);
-  if (absolute !== null) {
+  if (absolute !== null && !isAtlassianApiGateway(absolute)) {
     return absolute.href;
   }
 
-  const context = base.pathname.replace(/\/+$/u, '') || '/wiki';
-  const relative = webui?.trim().replace(/^\/+/u, '') ?? '';
+  const pageBase = absolute !== null || isAtlassianApiGateway(base) ? siteBase : base;
+  const context = pageBase.pathname.replace(/\/+$/u, '') || '/wiki';
+  const path = absolute === null ? webui?.trim() ?? '' : gatewayWebuiPath(absolute);
+  const relative = path.replace(/^\/+/u, '');
   if (relative.length === 0) {
-    return `${base.origin}${context}/pages/viewpage.action?pageId=${encodeURIComponent(pageId)}`;
+    return `${pageBase.origin}${context}/pages/viewpage.action?pageId=${encodeURIComponent(pageId)}`;
   }
 
-  const path = `/${relative}`;
-  const prefix = path.startsWith(`${context}/`) ? '' : context;
-  return `${base.origin}${prefix}${path}`;
+  const pagePath = `/${relative}`;
+  const prefix = pagePath.startsWith(`${context}/`) ? '' : context;
+  return `${pageBase.origin}${prefix}${pagePath}`;
+}
+
+function gatewayWebuiPath(url: URL): string {
+  const path = url.pathname.replace(/^\/ex\/confluence\/[^/]+(?=\/|$)/u, '');
+  return path === '' || path === '/' ? '' : `${path}${url.search}${url.hash}`;
 }
 
 export function createConfluenceGateway(fallbackBaseUrl: string): ConfluenceGateway {
@@ -118,7 +121,8 @@ export function createConfluenceGateway(fallbackBaseUrl: string): ConfluenceGate
         ConfluenceSearchSchema,
       );
 
-      const searchBase = parseHttpUrl(payload._links?.base) ?? new URL(fallbackBaseUrl);
+      const siteBase = new URL(fallbackBaseUrl);
+      const searchBase = parseHttpUrl(payload._links?.base) ?? siteBase;
       const pages: PageSignal[] = [];
       for (const item of payload.results) {
         const bodyText = toPlainText(item.body?.storage?.value ?? '');
@@ -134,7 +138,7 @@ export function createConfluenceGateway(fallbackBaseUrl: string): ConfluenceGate
           id: item.id,
           title: item.title,
           spaceKey: item.space?.key ?? 'unknown',
-          url: pageUrl(parseHttpUrl(item._links?.base) ?? searchBase, item._links?.webui, item.id),
+          url: pageUrl(parseHttpUrl(item._links?.base) ?? searchBase, item._links?.webui, item.id, siteBase),
           lastUpdated,
           lastUpdatedBy: item.version?.by?.displayName ?? null,
           bodyText,

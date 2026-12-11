@@ -21,6 +21,7 @@ describe('Jira owner evidence', () => {
         issues: [
           {
             key: 'SHIP-12',
+            self: 'https://api.atlassian.com/ex/jira/abc/rest/api/3/issue/12',
             fields: {
               summary: 'Check invoice retries',
               updated: '2026-12-06T10:20:30.000+0000',
