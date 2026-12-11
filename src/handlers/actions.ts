@@ -1,4 +1,5 @@
 import { SiteUrlSchema, type DecisionTraceResult, type OwnershipResult, type ReleaseRiskResult } from '../shared/contracts';
+import { currentSiteUrl } from '../services/site';
 import { findOwner } from '../tools/find-owner';
 import { getReleaseRisk } from '../tools/get-release-risk';
 import { traceDecision } from '../tools/trace-decision';
@@ -69,14 +70,20 @@ export function actionSiteUrl(payload: unknown): string | undefined {
   return undefined;
 }
 
+/** Site URL of the invocation: the context first, then Jira's own server info. */
+async function siteUrlFor(payload: unknown): Promise<string | undefined> {
+  const fromContext = actionSiteUrl(payload);
+  return fromContext ?? (await currentSiteUrl());
+}
+
 export async function releaseRiskAction(payload: unknown): Promise<ReleaseRiskResult> {
-  return await getReleaseRisk(actionInputs(payload), releaseRiskDeps(process.env, actionSiteUrl(payload)));
+  return await getReleaseRisk(actionInputs(payload), releaseRiskDeps(process.env, await siteUrlFor(payload)));
 }
 
 export async function traceDecisionAction(payload: unknown): Promise<DecisionTraceResult> {
-  return await traceDecision(actionInputs(payload), traceDecisionDeps(process.env, actionSiteUrl(payload)));
+  return await traceDecision(actionInputs(payload), traceDecisionDeps(process.env, await siteUrlFor(payload)));
 }
 
 export async function findOwnerAction(payload: unknown): Promise<OwnershipResult> {
-  return await findOwner(actionInputs(payload), findOwnerDeps(process.env, actionSiteUrl(payload)));
+  return await findOwner(actionInputs(payload), findOwnerDeps(process.env, await siteUrlFor(payload)));
 }
