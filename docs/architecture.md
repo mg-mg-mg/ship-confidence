@@ -92,7 +92,11 @@ Confluence search supplies candidates; `domain/decision.ts` scores each page by
 title matches (0.30), body matches (0.20), decision-language markers (0.25:
 "decided", "ADR-14", "policy", "결정", "방침" …) and recency (0.15 / 0.10 / 0.02).
 Pages under 0.20 relevance are dropped, and the best-scoring sentence of the page
-is returned as `quote` so the agent quotes instead of paraphrasing.
+is returned as `quote` so the agent quotes instead of paraphrasing. A sentence only
+qualifies when it mentions the topic or decision language; a page that carries the
+decision in its title alone comes back with an empty `quote` rather than an
+unrelated sentence. The Confluence adapter strips the `ac:adf-*` nodes of app
+macros before reading page text, so macro parameters never reach a quote.
 
 ## Ownership inference
 

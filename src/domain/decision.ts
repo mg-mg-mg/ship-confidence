@@ -281,9 +281,16 @@ function sentences(bodyText: string): readonly string[] {
     .filter((sentence) => sentence.length > 0);
 }
 
-function bestQuote(tokens: readonly string[], bodyText: string): { readonly quote: string; readonly matches: number } {
+/**
+ * The sentence that supports the decision, or an empty string when no sentence
+ * mentions the topic or a decision marker. A page can still be decision evidence
+ * through its title alone, and quoting an unrelated sentence would present text
+ * as proof that does not carry the decision — the defect this replaces quoted a
+ * macro's extension id from a page that had no prose at all.
+ */
+function bestQuote(tokens: readonly string[], bodyText: string): string {
   let best = '';
-  let bestScore = -1;
+  let bestScore = 0;
   for (const sentence of sentences(bodyText)) {
     const lower = sentence.toLowerCase();
     const tokenHits = tokens.reduce((sum, token) => sum + (lower.includes(token) ? 1 : 0), 0);
@@ -294,8 +301,7 @@ function bestQuote(tokens: readonly string[], bodyText: string): { readonly quot
       best = sentence;
     }
   }
-  const quote = best.length > 0 ? best : bodyText.slice(0, 400);
-  return { quote: quote.slice(0, 1200), matches: Math.max(0, bestScore) };
+  return best.slice(0, 1200);
 }
 
 function matchedSignals(tokens: readonly string[], page: PageSignal): readonly string[] {
@@ -341,7 +347,7 @@ export function rankDecisionPages(
     const titleBoost = tokens.length === 0 ? 0 : clamp01(titleHits / tokens.length) * 0.3;
     const bodyBoost = tokens.length === 0 ? 0 : clamp01(bodyHits / tokens.length) * 0.2;
     const relevance = round(clamp01(titleBoost + bodyBoost + markerBoost + recencyBoost(page.lastUpdated, options.now)), 2);
-    const { quote } = bestQuote(tokens, page.bodyText);
+    const quote = bestQuote(tokens, page.bodyText);
     const evidence: DecisionEvidence = {
       pageId: page.id,
       title: page.title,

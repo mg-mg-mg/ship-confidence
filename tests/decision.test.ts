@@ -81,6 +81,20 @@ describe('rankDecisionPages', () => {
     expect(result[0]?.pageId).toBe('new');
   });
 
+  it('leaves the quote empty instead of quoting an unrelated sentence', () => {
+    const decisionInTitleOnly = page({
+      title: 'ADR-14 rollback policy',
+      bodyText: 'The team meets on Tuesdays. Lunch is at noon.',
+      lastUpdated: '2026-12-01T00:00:00.000Z',
+    });
+
+    const result = rankDecisionPages('rollback policy', [decisionInTitleOnly], { maxPages: 3, now: NOW });
+
+    expect(result).toHaveLength(1);
+    expect(result[0]?.quote).toBe('');
+    expect(result[0]?.title).toBe('ADR-14 rollback policy');
+  });
+
   it('finds Korean decision wording', () => {
     const korean = page({
       title: '결제 롤백 정책',

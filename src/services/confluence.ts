@@ -43,8 +43,31 @@ const ENTITIES: readonly (readonly [RegExp, string])[] = [
   [/&#39;/g, "'"],
 ];
 
+/**
+ * Confluence renders an app macro as an ADF subtree (`ac:adf-extension`,
+ * `ac:adf-node`, `ac:adf-parameter`, `ac:adf-fallback`). Those nodes carry the
+ * app and extension ids, the macro parameter values and the rendered fallback —
+ * not page prose — so they are removed before tags are stripped. Otherwise a
+ * page that only holds a macro quotes its own extension id as body text.
+ */
+const ADF_ELEMENT = /<(ac:adf-[a-z0-9-]+)\b[^>]*>[\s\S]*?<\/\1\s*>/giu;
+const ADF_SELF_CLOSING = /<ac:adf-[a-z0-9-]+\b[^>]*\/>/giu;
+const ADF_STRIP_PASSES = 8;
+
+function withoutAdfNodes(storageFormat: string): string {
+  let current = storageFormat;
+  for (let pass = 0; pass < ADF_STRIP_PASSES; pass += 1) {
+    const next = current.replace(ADF_ELEMENT, ' ').replace(ADF_SELF_CLOSING, ' ');
+    if (next === current) {
+      return current;
+    }
+    current = next;
+  }
+  return current;
+}
+
 export function toPlainText(storageFormat: string): string {
-  const withoutTags = storageFormat.replace(/<[^>]*>/gu, ' ');
+  const withoutTags = withoutAdfNodes(storageFormat).replace(/<[^>]*>/gu, ' ');
   const decoded = ENTITIES.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), withoutTags);
   return decoded.replace(/\s+/gu, ' ').trim();
 }
