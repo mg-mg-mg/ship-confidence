@@ -1,5 +1,22 @@
-import { describe, expect, it } from 'vitest';
-import { actionInputs, actionSiteUrl, releaseRiskAction, traceDecisionAction } from '../src/handlers/actions';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HttpResponseLike } from '../src/services/http';
+
+const { requestJira, requestConfluence } = vi.hoisted(() => ({
+  requestJira: vi.fn<() => Promise<HttpResponseLike>>(),
+  requestConfluence: vi.fn<() => Promise<HttpResponseLike>>(),
+}));
+
+vi.mock('@forge/api', () => ({
+  default: { asUser: () => ({ requestJira, requestConfluence }) },
+  route: (strings: TemplateStringsArray): string => strings.join(''),
+}));
+
+const { actionInputs, actionSiteUrl, releaseRiskAction, traceDecisionAction } = await import('../src/handlers/actions');
+
+beforeEach(() => {
+  requestJira.mockReset();
+  requestJira.mockResolvedValue({ ok: false, status: 404, json: () => Promise.resolve({}) });
+});
 
 describe('actionInputs', () => {
   it('keeps the inputs that Forge passes at the top level and drops the context', () => {
@@ -38,9 +55,9 @@ describe('actionSiteUrl', () => {
   });
 
   it('falls back to the url of the issue or page the invocation came from', () => {
-    expect(actionSiteUrl({ context: { jira: { url: 'https://ship-confidence-eval.atlassian.net/browse/KAN-1' } } })).toBe(
-      'https://ship-confidence-eval.atlassian.net',
-    );
+    expect(
+      actionSiteUrl({ context: { jira: { url: 'https://ship-confidence-eval.atlassian.net/browse/KAN-1' } } }),
+    ).toBe('https://ship-confidence-eval.atlassian.net');
     expect(actionSiteUrl({ context: { confluence: { url: 'https://ship-confidence-eval.atlassian.net/wiki/x' } } })).toBe(
       'https://ship-confidence-eval.atlassian.net',
     );
@@ -57,7 +74,7 @@ describe('actionSiteUrl', () => {
 describe('action handlers read the real payload', () => {
   it('reports the missing input by name instead of failing on an undefined payload', async () => {
     const result = await releaseRiskAction({ projectKey: 'KAN', context: { cloudId: 'abc' } });
-   expect(result.status).toBe('error');
+    expect(result.status).toBe('error');
     expect(result.status === 'error' ? result.error.message : '').toContain('versionName');
   });
 
@@ -65,5 +82,15 @@ describe('action handlers read the real payload', () => {
     const result = await traceDecisionAction({ context: { cloudId: 'abc' } });
     expect(result.status).toBe('error');
     expect(result.status === 'error' ? result.error.message : '').toContain('topic');
+  });
+
+  it('reads the site url from Jira when the payload has no context url', async () => {
+    requestJira.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ baseUrl: 'https://ship-confidence-eval.atlassian.net' }),
+    });
+    await releaseRiskAction({ projectKey: 'KAN' });
+    expect(requestJira).toHaveBeenCalledTimes(1);
   });
 });
