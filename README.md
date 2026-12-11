@@ -118,6 +118,17 @@ Forge variables are read in `src/config.ts` and validated with Zod.
 claude mcp add --transport http ship-confidence https://mcp.atlassian.com/forge/<appId>
 ```
 
+## Live demo site
+
+`https://ship-confidence.atlassian.net` runs app **2.5.0** on Jira + Confluence (Free
+plan). The company-managed project **`SHIP`** (*Ship Confidence Release*) carries version
+`1.0.0` and five demo issues, so opening any `SHIP` work item shows the panel with real
+data (47/100 · HIGH). In the 2026 issue view an app panel is opt-in per work item:
+**••• → View app actions → Ship Confidence**, after which a Jira administrator can pick
+**Show for all work items** to make it the default. `docs/verification.md` records the
+numbers, the screenshots in `evidence/`, and what is still unverified (Rovo Chat and MCP
+exposure need a paid plan).
+
 ## Known limits (also returned at runtime in `limitations`)
 
 - Issue search is capped at 200 issues per release (two pages).
