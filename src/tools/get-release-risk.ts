@@ -19,17 +19,27 @@ export interface GetReleaseRiskDeps {
  * fetches, maps evidence, and states what the data cannot prove.
  */
 export async function getReleaseRisk(rawInput: unknown, deps: GetReleaseRiskDeps): Promise<ReleaseRiskResult> {
+  return (await getReleaseRiskWithIssues(rawInput, deps)).risk;
+}
+
+/** Reuse the scored Jira snapshot for the UI's owner-area lookups. */
+export async function getReleaseRiskWithIssues(
+  rawInput: unknown,
+  deps: GetReleaseRiskDeps,
+): Promise<{ readonly risk: ReleaseRiskResult; readonly issues: readonly IssueSignal[] }> {
   const parsed = parseOrError(GetReleaseRiskInputSchema, rawInput);
   if (!parsed.ok) {
-    return { status: 'error', error: parsed.error };
+    return { risk: { status: 'error', error: parsed.error }, issues: [] };
   }
   const input = parsed.value;
+  let issues: readonly IssueSignal[] = [];
 
   try {
     const snapshot = await deps.jira.loadRelease({
       projectKey: input.projectKey,
       versionName: input.versionName,
     });
+    issues = snapshot.issues;
 
     const now = deps.now().toISOString();
     const score = scoreRelease({ issues: snapshot.issues, version: snapshot.version, now });
@@ -99,16 +109,19 @@ export async function getReleaseRisk(rawInput: unknown, deps: GetReleaseRiskDeps
     if (!validated.success) {
       const issue = validated.error.issues[0];
       return {
-        status: 'error',
-        error: {
-          code: 'upstream-failure',
-          message: `Report failed its own contract: ${issue === undefined ? 'unknown mismatch' : `${issue.path.join('.')} ${issue.message}`}`,
-          retryable: false,
+        risk: {
+          status: 'error',
+          error: {
+            code: 'upstream-failure',
+            message: `Report failed its own contract: ${issue === undefined ? 'unknown mismatch' : `${issue.path.join('.')} ${issue.message}`}`,
+            retryable: false,
+          },
         },
+        issues,
       };
     }
-    return validated.data;
+    return { risk: validated.data, issues };
   } catch (error) {
-    return { status: 'error', error: toToolError(error) };
+    return { risk: { status: 'error', error: toToolError(error) }, issues };
   }
 }

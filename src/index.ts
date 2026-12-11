@@ -1,6 +1,11 @@
 import Resolver from '@forge/resolver';
 import { findOwnerAction, releaseRiskAction, traceDecisionAction } from './handlers/actions';
-import { handleMacroRequest, handlePanelRequest } from './handlers/resolvers';
+import {
+  handleMacroConfidenceRequest,
+  handleMacroRequest,
+  handlePanelConfidenceRequest,
+  handlePanelRequest,
+} from './handlers/resolvers';
 
 /**
  * Forge entry point.
@@ -16,9 +21,11 @@ import { handleMacroRequest, handlePanelRequest } from './handlers/resolvers';
  */
 const issuePanel = new Resolver();
 issuePanel.define('getReleaseRiskForIssue', handlePanelRequest);
+issuePanel.define('getReleaseConfidenceForIssue', (request) => handlePanelConfidenceRequest(request));
 
 const macro = new Resolver();
 macro.define('getReleaseRiskForMacro', handleMacroRequest);
+macro.define('getReleaseConfidenceForMacro', (request) => handleMacroConfidenceRequest(request));
 
 const issuePanelResolver = issuePanel.getDefinitions();
 const macroResolver = macro.getDefinitions();

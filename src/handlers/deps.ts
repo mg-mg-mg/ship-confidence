@@ -31,3 +31,17 @@ export function findOwnerDeps(env: Env = process.env): FindOwnerDeps {
     now: () => new Date(),
   };
 }
+
+export interface ReleaseConfidenceDeps {
+  readonly releaseRisk: () => GetReleaseRiskDeps;
+  readonly traceDecision: () => TraceDecisionDeps;
+  readonly findOwner: () => FindOwnerDeps;
+  readonly defaultProjectKey: () => string;
+}
+
+export const releaseConfidenceDeps: ReleaseConfidenceDeps = {
+  releaseRisk: releaseRiskDeps,
+  traceDecision: traceDecisionDeps,
+  findOwner: findOwnerDeps,
+  defaultProjectKey: () => loadConfig().projectKey,
+};
