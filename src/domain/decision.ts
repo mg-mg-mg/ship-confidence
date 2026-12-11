@@ -64,6 +64,142 @@ const STOP_WORDS = new Set([
   'us',
 ]);
 
+/**
+ * Words that describe the *process* of shipping rather than the subject of a
+ * decision. A Confluence ADR is titled after the subject (`billing`, `rollback`,
+ * `invoice`), so leaving these in a search topic only dilutes the query.
+ */
+const TOPIC_NOISE = new Set([
+  'release',
+  'releases',
+  'task',
+  'tasks',
+  'story',
+  'stories',
+  'bug',
+  'bugs',
+  'fix',
+  'fixes',
+  'fixed',
+  'update',
+  'updates',
+  'add',
+  'adds',
+  'added',
+  'support',
+  'chore',
+  'feature',
+  'features',
+  'test',
+  'tests',
+  'docs',
+  'doc',
+  'document',
+  'documents',
+  'ci',
+  'ui',
+  'ux',
+  'work',
+  'issue',
+  'issues',
+  'show',
+  'instrument',
+  'ship',
+  'ships',
+  'service',
+  'services',
+  'system',
+  'systems',
+  'team',
+  'teams',
+  'user',
+  'users',
+  'data',
+  'app',
+  'apps',
+  'code',
+  'component',
+  'components',
+  'module',
+  'modules',
+  'page',
+  'pages',
+  'item',
+  'items',
+  'out',
+  'per',
+  'via',
+  'one',
+  'also',
+  'only',
+  'into',
+  'over',
+  'after',
+  'before',
+  'about',
+  'from',
+  'than',
+  'then',
+  'them',
+  'they',
+  'their',
+  'there',
+  'here',
+  'more',
+  'most',
+  'less',
+  'some',
+  'such',
+  'other',
+  'each',
+  'every',
+  'same',
+  'both',
+  'very',
+  'just',
+  'even',
+  'still',
+  'again',
+  'while',
+  'during',
+  'against',
+  'between',
+  'through',
+  'within',
+  'without',
+  'along',
+  'across',
+  'behind',
+  'below',
+  'above',
+  'blocker',
+  'blockers',
+  'overdue',
+  'unassigned',
+  'critical',
+  'stale',
+  'progress',
+  'scope',
+  'growth',
+  'priority',
+  'load',
+  'risk',
+  'score',
+  'board',
+  'sidebar',
+  'gate',
+  'runbook',
+  'metrics',
+  '릴리스',
+  '작업',
+  '이슈',
+  '수정',
+  '추가',
+  '기능',
+  '버그',
+  '테스트',
+]);
+
 const RECENT_DAYS = 90;
 const YEAR_DAYS = 365;
 const DAY_MS = 86_400_000;
@@ -74,6 +210,30 @@ export function tokenize(text: string): readonly string[] {
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter((token) => token.length >= 2 && !STOP_WORDS.has(token));
+}
+
+const NON_ASCII = /[^\u0020-\u007e]/u;
+
+/**
+ * Extracts the words a decision page is likely titled or written with: domain
+ * nouns from labels, components and issue summaries, without stop words,
+ * process vocabulary, bare numbers or version strings.
+ *
+ * Confluence CQL `text ~ "..."` is a phrase match, so a topic assembled from
+ * these words is only a starting point; callers retry with single keywords.
+ */
+export function topicKeywords(text: string): readonly string[] {
+  return text
+    .toLowerCase()
+    .replace(/\b[a-z][a-z0-9_]{1,9}-\d+\b/gu, ' ')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(
+      (token) =>
+        (token.length >= 3 || NON_ASCII.test(token)) &&
+        !STOP_WORDS.has(token) &&
+        !TOPIC_NOISE.has(token) &&
+        !/^\d+(?:\.\d+)*$/u.test(token),
+    );
 }
 
 function countOccurrences(haystack: string, needle: string): number {

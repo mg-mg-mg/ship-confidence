@@ -26,13 +26,27 @@ without a site, and the same function is used by the panel, the agent and MCP.
 
 The Jira panel calls `getReleaseConfidenceForIssue` and the Confluence macro calls
 `getReleaseConfidenceForMacro`. The resolver selects the Jira project and version
-using the existing bridge context and runs `get-release-risk`. It uses the version
-name and the highest-contribution factor codes to build a bounded decision topic.
+using the existing bridge context and runs `get-release-risk`. It builds the
+decision topic from the release's own vocabulary: components and labels first,
+then the words of the issue summaries, with process words (`release`, `ci`,
+`overdue`), bare numbers and version strings dropped. A term several issues share
+outranks a one-off, and the order is deterministic. The top three keywords form
+the primary topic; the individual keywords become the retry ladder below.
 Release issue components take priority over labels when choosing up to two owner
 areas. The resolver uses the Jira issues from the risk lookup and considers
 evidence for higher-contribution factors before the remaining release issues.
 If there are no usable components or labels, it falls back to the strongest
 factor codes.
+
+Confluence's `text ~ "..."` is a phrase search, so a combined topic can miss a
+page that one keyword finds: `text ~ "billing"` returns `ADR-14 rollback policy
+for billing`, while `text ~ "billing rollback invoice"` returns nothing. The
+resolver therefore calls `trace-decision` with the primary topic, and when that
+search ranks no decision page it retries with the individual keywords in order
+(at most three), stopping at the first topic that ranks a decision. A Confluence
+error ends the ladder immediately as a section error, and an empty result keeps
+the primary topic with its limitation, so the panel never presents a narrowed
+topic as the whole answer.
 
 After the risk report is ready, the resolver calls `trace-decision` and at most
 two `find-owner` lookups in parallel. It requests up to two decision pages and two
@@ -45,8 +59,10 @@ areas. Jira work contributes to the ownership score and appears
 as Jira issue links. Commit and pull request counts represent repository activity,
 which the current Jira-backed lookup cannot verify.
 
-For example, a report for `SHIP 2.4.0` with an unresolved blocker can generate the
-topic `2.4.0 unresolved blocker` and an owner lookup for the `Billing` component.
+For example, a release whose issues carry the labels `billing`, `ci` and
+`release-blocker` and whose summaries talk about payment retries and rollback
+produces the topics `billing retry rollback`, then `billing`, `retry`, `rollback`,
+and an owner lookup for the `Billing` component.
 If Confluence refuses the search, the risk score and Billing recommendations
 remain visible beside the decision error.
 
@@ -68,6 +84,9 @@ remain visible beside the decision error.
 A blocker is an issue labelled `release-blocker` or carrying `Highest` priority.
 
 ## Decision tracing
+
+`domain/decision.ts` also owns `topicKeywords`, the shared vocabulary filter used
+by the resolver to turn issue metadata into a topic.
 
 Confluence search supplies candidates; `domain/decision.ts` scores each page by
 title matches (0.30), body matches (0.20), decision-language markers (0.25:

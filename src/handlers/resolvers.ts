@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { topicKeywords } from '../domain/decision';
 import { GatewayError, toToolError } from '../domain/errors';
 import type { IssueSignal } from '../domain/risk';
 import {
@@ -25,7 +26,14 @@ import { releaseConfidenceDeps, type ReleaseConfidenceDeps } from './deps';
 
 /** Forge Bridge owns the outer request. The app validates the payload. */
 const BridgeRequestSchema = z.object({ payload: z.unknown() }).loose();
-const DECISION_FACTOR_LIMIT = 3;
+const DECISION_TOPIC_KEYWORDS = 3;
+const DECISION_FALLBACK_LIMIT = 3;
+const DECISION_KEYWORD_WEIGHT = Object.freeze({ component: 2, label: 2, summary: 1 });
+
+export interface DecisionTopicPlan {
+  readonly primary: string;
+  readonly fallbacks: readonly string[];
+}
 
 type RiskWithIssues = Awaited<ReturnType<typeof getReleaseRiskWithIssues>>;
 
@@ -96,20 +104,86 @@ function trimToLength(value: string, limit: number | null): string {
   return value.trim().slice(0, limit ?? value.length).replace(/[\uD800-\uDBFF]$/u, '').trimEnd();
 }
 
-export function deriveDecisionTopic(report: ReleaseRiskReport): string {
+function orderedReleaseIssues(report: ReleaseRiskReport | null, issues: readonly IssueSignal[]): readonly IssueSignal[] {
+  const issuesByKey = new Map(issues.map((issue) => [issue.key, issue]));
+  const prioritizedKeys = new Set(rankedFactors(report).flatMap((factor) => factor.evidence.map((item) => item.id)));
+  const issueKeys = new Set([...prioritizedKeys, ...issuesByKey.keys()]);
+  return [...issueKeys].flatMap((key) => issuesByKey.get(key) ?? []);
+}
+
+interface KeywordScore {
+  score: number;
+  readonly firstSeen: number;
+}
+
+/**
+ * The vocabulary a release itself uses: components and labels first, then the
+ * words of the issue summaries, scored so that a term several issues share
+ * outranks a one-off. Ordered most informative first, deterministic for tests.
+ */
+function releaseKeywords(report: ReleaseRiskReport | null, issues: readonly IssueSignal[]): readonly string[] {
+  const scores = new Map<string, KeywordScore>();
+  let nextIndex = 0;
+  const add = (text: string, weight: number): void => {
+    for (const keyword of topicKeywords(text)) {
+      const current = scores.get(keyword);
+      if (current === undefined) {
+        scores.set(keyword, { score: weight, firstSeen: nextIndex });
+        nextIndex += 1;
+      } else {
+        current.score += weight;
+      }
+    }
+  };
+  for (const issue of orderedReleaseIssues(report, issues)) {
+    for (const component of issue.components ?? []) {
+      add(component, DECISION_KEYWORD_WEIGHT.component);
+    }
+    for (const label of issue.labels ?? []) {
+      add(label, DECISION_KEYWORD_WEIGHT.label);
+    }
+    add(issue.summary, DECISION_KEYWORD_WEIGHT.summary);
+  }
+  return [...scores.entries()]
+    .sort(([, left], [, right]) => right.score - left.score || left.firstSeen - right.firstSeen)
+    .map(([keyword]) => keyword);
+}
+
+function validTopic(value: string): string | null {
   const schema = TraceDecisionInputSchema.shape.topic;
-  const factors = rankedFactors(report).slice(0, DECISION_FACTOR_LIMIT).map((factor) => factor.code.replaceAll('-', ' '));
-  const words = [report.versionName.trim(), ...factors].join(' ').trim();
-  const topic = words.length < (schema.minLength ?? 0) ? `${words} release` : words;
-  return trimToLength(topic, schema.maxLength);
+  const topic = trimToLength(value, schema.maxLength);
+  return schema.safeParse(topic).success ? topic : null;
+}
+
+/**
+ * The primary topic names the decision subject in the release's own words, and
+ * the fallbacks are the individual keywords. Confluence's `text ~ "..."` is a
+ * phrase search, so a combined topic can miss a page that a single keyword
+ * finds; the resolver retries in this order until a page ranks as a decision.
+ */
+export function deriveDecisionTopics(report: ReleaseRiskReport, issues: readonly IssueSignal[]): DecisionTopicPlan {
+  const keywords = releaseKeywords(report, issues);
+  const primary =
+    validTopic(keywords.slice(0, DECISION_TOPIC_KEYWORDS).join(' ')) ??
+    validTopic(report.versionName) ??
+    validTopic(`${report.versionName} decision`) ??
+    'release decision';
+  const fallbacks: string[] = [];
+  for (const keyword of keywords) {
+    const topic = validTopic(keyword);
+    if (topic !== null && topic !== primary && !fallbacks.includes(topic)) {
+      fallbacks.push(topic);
+    }
+    if (fallbacks.length === DECISION_FALLBACK_LIMIT) {
+      break;
+    }
+  }
+  return { primary, fallbacks };
 }
 
 export function deriveOwnerAreas(report: ReleaseRiskReport | null, issues: readonly IssueSignal[]): string[] {
   const factors = rankedFactors(report);
-  const issuesByKey = new Map(issues.map((issue) => [issue.key, issue]));
-  const prioritizedKeys = new Set(factors.flatMap((factor) => factor.evidence.map((item) => item.id)));
-  const issueKeys = new Set([...prioritizedKeys, ...issuesByKey.keys()]);
-  const orderedIssues = [...issueKeys].flatMap((key) => issuesByKey.get(key) ?? []);
+  const orderedIssues = orderedReleaseIssues(report, issues);
   const areas = new Map<string, string>();
   const schema = FindOwnerInputSchema.shape.area;
   for (const value of [...orderedIssues.flatMap((issue) => issue.components ?? []), ...orderedIssues.flatMap((issue) => issue.labels ?? [])]) {
@@ -146,16 +220,45 @@ function validateSection<Result>(schema: z.ZodType<Result>, value: unknown): Res
 
 async function loadDecisionEvidence(
   report: ReleaseRiskReport,
+  issues: readonly IssueSignal[],
   makeDeps: ReleaseConfidenceDeps['traceDecision'],
 ): Promise<ReleaseConfidence['decisionEvidence']> {
+  const plan = deriveDecisionTopics(report, issues);
+  const topics = [plan.primary, ...plan.fallbacks];
   try {
-    const result = await traceDecision(
-      { topic: deriveDecisionTopic(report), maxPages: RELEASE_CONFIDENCE_LIMITS.decisionPages },
-      makeDeps(),
-    );
-    return result.status === 'error'
-      ? sectionError(result.error)
-      : validateSection(ReleaseConfidenceSchema.shape.decisionEvidence, result);
+    const deps = makeDeps();
+    let empty: ReleaseConfidence['decisionEvidence'] | null = null;
+    for (const topic of topics) {
+      const result = await traceDecision(
+        { topic, maxPages: RELEASE_CONFIDENCE_LIMITS.decisionPages },
+        deps,
+      );
+      if (result.status === 'error') {
+        return sectionError(result.error);
+      }
+      if (result.report.decisions.length > 0) {
+        const limitations =
+          topic === plan.primary
+            ? result.report.limitations
+            : [
+                ...result.report.limitations,
+                `The combined topic "${plan.primary}" found no decision page, so the search was narrowed to "${topic}".`,
+              ];
+        return validateSection(ReleaseConfidenceSchema.shape.decisionEvidence, {
+          status: 'ok',
+          report: { ...result.report, limitations },
+        });
+      }
+      empty ??= validateSection(ReleaseConfidenceSchema.shape.decisionEvidence, result);
+    }
+    if (empty !== null) {
+      return empty;
+    }
+    return sectionError({
+      code: 'not-found',
+      message: 'No decision topic could be derived from this release.',
+      retryable: false,
+    });
   } catch (error) {
     return sectionError(toToolError(error));
   }
@@ -185,7 +288,7 @@ async function assembleConfidence({ risk, issues }: RiskWithIssues, deps: Releas
   const areas = deriveOwnerAreas(report, issues);
   const [decisionEvidence, ownerRecommendations] = await Promise.all([
     risk.status === 'ok'
-      ? loadDecisionEvidence(risk.report, deps.traceDecision)
+      ? loadDecisionEvidence(risk.report, issues, deps.traceDecision)
       : sectionError({ ...risk.error, message: 'Decision evidence requires a release risk report.' }),
     risk.status === 'error' && areas.length === 0
       ? sectionError({ ...risk.error, message: 'No release issue metadata is available to identify owner areas.' })
