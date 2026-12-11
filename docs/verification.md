@@ -14,7 +14,9 @@ returned, and what is still unverified. Screenshots and PDFs are in `evidence/`.
 | Forge variables | none — `SHIP_CONFIDENCE_SITE_URL` and `SHIP_CONFIDENCE_PROJECT_KEY` fall back to their defaults (`https://example.atlassian.net`, `KAN`), so a macro without a `projectKey` renders `KAN` |
 
 `npm run check` (typecheck → lint → 48 tests → build) and `forge lint` both pass with
-0 errors before the deploy.
+0 errors before the deploy. Nothing billable was added: *Billing and subscriptions* still
+shows Rovo, Teams, Jira and Insights on **Free** (1 user) and the Rovo credits / Assets
+rows deactivated (`evidence/billing-free-plan.png`).
 
 ## Demo project (company-managed, so the issue panel can render)
 
