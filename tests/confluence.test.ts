@@ -89,6 +89,34 @@ describe('Confluence decision evidence', () => {
     ]);
   });
 
+  it('uses the installation site for gateway collection bases, result bases, and absolute page links', async () => {
+    const gateway = 'https://api.atlassian.com/ex/confluence/abc';
+    respond({
+      _links: { base: `${gateway}/wiki` },
+      results: [
+        { id: '10', title: 'Decision', body: BODY, _links: { webui: '/spaces/ENG/pages/10' } },
+        {
+          id: '11', title: 'Decision', body: BODY,
+          _links: { base: `${gateway}/wiki`, webui: '/wiki/spaces/ENG/pages/11' },
+        },
+        {
+          id: '12', title: 'Decision', body: BODY,
+          _links: { base: LINKED_SITE, webui: `${gateway}/wiki/spaces/ENG/pages/12?view=1#decision` },
+        },
+        { id: '13', title: 'Decision', body: BODY },
+      ],
+    });
+
+    const pages = await createConfluenceGateway(SITE).searchPages(QUERY);
+
+    expect(pages.map((page) => page.url)).toEqual([
+      `${SITE}/wiki/spaces/ENG/pages/10`,
+      `${SITE}/wiki/spaces/ENG/pages/11`,
+      `${SITE}/wiki/spaces/ENG/pages/12?view=1#decision`,
+      `${SITE}/wiki/pages/viewpage.action?pageId=13`,
+    ]);
+  });
+
   it('keeps prose but drops the ADF nodes of a Confluence app macro', () => {
     expect(toPlainText(MACRO_AFTER_PROSE.storage.value)).toBe(
       'During the 1.0.0 release review we decided to roll back the billing release.',

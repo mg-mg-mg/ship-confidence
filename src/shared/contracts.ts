@@ -311,6 +311,15 @@ export const MCP_TOOLS = [
 /* Forge Bridge (UI -> resolver)                                              */
 /* -------------------------------------------------------------------------- */
 
+export const SiteUrlSchema = z.url({
+  protocol: /^https?$/u,
+  hostname: /^(?!api\.atlassian\.com\.?$)./iu,
+});
+
+export const ForgeResolverSiteContextSchema = z.object({
+  context: z.object({ siteUrl: SiteUrlSchema }),
+});
+
 export const IssuePanelContextSchema = z
   .object({
     issueKey: z.string().min(1).max(60),

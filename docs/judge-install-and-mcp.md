@@ -32,6 +32,24 @@ five read-only scopes (`read:jira-work`, `read:jira-user`,
 - Installation-link sharing is no longer offered once the app has a license in
   its manifest or has been submitted to the Marketplace.
 
+### Try the Jira panel and Confluence macro
+
+On the new Jira space UI for team-managed projects, open an issue, choose
+**App actions** (앱 작업 보기) at the top right, and select **Ship Confidence**
+to open the panel.
+
+In Confluence, edit a page and insert the **Release confidence** macro. By
+default, it uses the next unreleased version of the `KAN` Jira project (or the
+project set in `SHIP_CONFIDENCE_PROJECT_KEY`). The Jira panel uses the open
+issue's project. To try both views on a fresh site, create the `KAN` project
+(or use the configured project), add at least one unreleased version, and set
+**Fix version** on a few issues to the next unreleased version. Open one of
+those issues to try the panel.
+
+If the project has no unreleased version, both views show a “no unreleased
+version” error. If the version exists but has no issues assigned to it, the
+report has no Jira issue evidence.
+
 ## 2. Enable the MCP tools on the site
 
 MCP exposure is a **per-site administrator setting and is off by default**, so every
