@@ -24,7 +24,7 @@ five read-only scopes (`read:jira-work`, `read:jira-user`,
   `product=jira&product=confluence`, so a Confluence connection is offered when
   the site has Confluence and skipped when it does not.
 - **The link installs the latest production deployment** — currently version
-  `2.2.0`, deployed 2026-12-11 04:57 UTC — not whatever commit is newest on
+  `2.5.0`, deployed 2026-12-11 06:54 UTC — not whatever commit is newest on
   `main`.
 - **Regenerating the link invalidates the previous one.** If the link above stops
   working, a fresh one can be generated in Developer Console → Ship Confidence →
@@ -87,7 +87,14 @@ administrator (Connectors → Atlassian MCP server → Add domain).
 
 - On a **Free plan** site the MCP toggle switches to **Enabled** without a plan
   upgrade, billing change or Rovo credits.
-- The Atlassian account OAuth consent screen completes without a Rovo license.
-- An end-to-end `tools/list` / `tools/call` from a real MCP client is the one step
-  still to be captured; everything up to and including consent has been walked
-  through in this browser.
+- The Atlassian account OAuth consent screen completes without a Rovo license, and a
+  real MCP client (`@modelcontextprotocol/sdk`, the same OAuth 2.1 flow as the MCP
+  Inspector and Claude) completes registration, consent and the token exchange.
+- `tools/list` returns `get-release-risk`, `trace-decision` and `find-owner` with their
+  schemas and `readOnlyHint: true`; `tools/call` returns the same report the Jira panel
+  shows, with issue links that point at the connected site.
+- The app is installed from this link on a second, independent site
+  (`ship-confidence-eval.atlassian.net`) and its panel and macro render there.
+
+`docs/verification.md` records the requests, the responses and the two defects the
+end-to-end check found and fixed (app version 2.5.0).
