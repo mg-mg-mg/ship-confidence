@@ -5,7 +5,7 @@ import type { OwnershipSignals } from '../src/domain/ownership';
 import type { IssueSignal } from '../src/domain/risk';
 import type { ReleaseConfidenceDeps } from '../src/handlers/deps';
 import {
-  deriveDecisionTopic,
+  deriveDecisionTopics,
   deriveOwnerAreas,
   handleMacroConfidenceRequest,
   handlePanelConfidenceRequest,
@@ -120,21 +120,61 @@ function gate(): { readonly pending: Promise<void>; readonly open: () => void } 
 }
 
 describe('release confidence input derivation', () => {
-  it('includes the version and the three highest contributions in order', () => {
-    const topic = deriveDecisionTopic(REPORT);
-    expect(topic).toMatch(/2\.4\.0.*unresolved blocker.*overdue issue.*stale in progress/u);
-    expect(topic).not.toContain('scope growth');
+  it('names the decision subject in the release vocabulary, not the version and factor codes', () => {
+    const topics = deriveDecisionTopics(REPORT, [
+      issue({
+        components: ['Billing'],
+        labels: ['release-blocker', 'ci'],
+        summary: 'Payment retry loop drops invoices when the billing service times out',
+      }),
+    ]);
+    expect(topics.primary.startsWith('billing ')).toBe(true);
+    expect(topics.primary).not.toContain('2.4.0');
+    expect(topics.primary).not.toMatch(/unresolved|blocker|overdue/u);
+    expect(topics.fallbacks[0]).toBe('billing');
+  });
+
+  it('drops process words and falls back to the version when the release has no vocabulary', () => {
+    const topics = deriveDecisionTopics(REPORT, [
+      issue({ components: [], labels: ['release-blocker', 'ci', 'docs'], summary: 'Show release risk score in the board sidebar' }),
+    ]);
+    expect(topics).toEqual({ primary: VERSION, fallbacks: [] });
   });
 
   it('keeps short and overlong topics within the trace contract', () => {
-    const short = deriveDecisionTopic({ ...REPORT, versionName: '1', factors: [] });
+    const short = deriveDecisionTopics({ ...REPORT, versionName: '1', factors: [] }, []).primary;
     expect(short).toContain('1');
     expect(TraceDecisionInputSchema.safeParse({ topic: short }).success).toBe(true);
 
-    const long = deriveDecisionTopic({ ...REPORT, versionName: ` ${'x'.repeat(220)} ` });
-    expect(long).toBe(long.trim());
-    expect(long.length).toBeLessThanOrEqual(200);
-    expect(TraceDecisionInputSchema.safeParse({ topic: long }).success).toBe(true);
+    const long = 'x'.repeat(220);
+    const topics = deriveDecisionTopics({ ...REPORT, versionName: long }, [issue({ components: [long], summary: long }), issue({ key: 'SHIP-2', components: [long], summary: long })]);
+    for (const topic of [topics.primary, ...topics.fallbacks]) {
+      expect(topic).toBe(topic.trim());
+      expect(topic.length).toBeLessThanOrEqual(200);
+      expect(TraceDecisionInputSchema.safeParse({ topic }).success).toBe(true);
+    }
+  });
+
+  it('bounds the retry ladder and keeps the strongest keyword first', () => {
+    const topics = deriveDecisionTopics(REPORT, [
+      issue({ components: ['billing', 'checkout', 'platform'], summary: 'Fix payments before release' }),
+    ]);
+    expect(topics.primary).toBe('billing checkout platform');
+    expect(topics.fallbacks).toEqual(['billing', 'checkout', 'platform']);
+  });
+
+  it('finds the billing decision vocabulary in the live SHIP release', () => {
+    const ship = [
+      issue({ key: 'SHIP-1', labels: ['billing', 'release-blocker'], summary: 'Payment retry loop drops invoices when the billing service times out' }),
+      issue({ key: 'SHIP-2', priority: 'high', isBlocker: false, labels: ['ci', 'release'], summary: 'Add rollback gate to the deployment pipeline' }),
+      issue({ key: 'SHIP-3', priority: 'medium', isBlocker: false, labels: ['ui'], summary: 'Show release risk score in the board sidebar' }),
+      issue({ key: 'SHIP-4', priority: 'low', isBlocker: false, labels: ['billing', 'docs'], summary: 'Document the rollback runbook for the billing service' }),
+      issue({ key: 'SHIP-5', priority: 'medium', isBlocker: false, status: 'Done', statusCategory: 'done', labels: ['billing', 'observability'], summary: 'Instrument invoice retry metrics' }),
+    ];
+    const topics = deriveDecisionTopics(REPORT, ship);
+    expect(topics.primary.startsWith('billing ')).toBe(true);
+    expect(topics.fallbacks[0]).toBe('billing');
+    expect(topics.fallbacks.length).toBeLessThanOrEqual(3);
   });
 
   it('prioritizes issue components from the highest-contribution risks', () => {
@@ -165,6 +205,47 @@ describe('release confidence input derivation', () => {
   });
 });
 
+describe('decision evidence retry ladder', () => {
+  it('narrows to a single keyword when the combined topic finds no page', async () => {
+    const { deps, searchPages } = fakeDependencies();
+    searchPages.mockImplementation((query) => Promise.resolve(query.topic === 'billing' ? PAGES : []));
+    const result = await handlePanelConfidenceRequest({ payload: { issueKey: 'SHIP-1', versionName: VERSION } }, deps);
+
+    expect(searchPages.mock.calls.map(([query]) => query.topic)).toEqual(['billing checkout platform', 'billing']);
+    expect(result.decisionEvidence.status).toBe('ok');
+    if (result.decisionEvidence.status !== 'ok') {
+      throw new Error('expected decision evidence');
+    }
+    expect(result.decisionEvidence.report.topic).toBe('billing');
+    expect(result.decisionEvidence.report.decisions).toHaveLength(2);
+    expect(result.decisionEvidence.report.limitations.join(' ')).toContain('billing checkout platform');
+    const json: unknown = JSON.parse(JSON.stringify(result));
+    expect(ReleaseConfidenceSchema.parse(json)).toEqual(result);
+  });
+
+  it('reports an honest empty result for the primary topic when every keyword misses', async () => {
+    const { deps, searchPages } = fakeDependencies();
+    searchPages.mockResolvedValue([]);
+    const result = await handleMacroConfidenceRequest({ payload: {} }, deps);
+
+    expect(searchPages).toHaveBeenCalledTimes(4);
+    expect(result.decisionEvidence).toMatchObject({
+      status: 'ok',
+      report: { topic: 'billing checkout platform', decisions: [] },
+    });
+  });
+
+  it('surfaces a Confluence failure instead of retrying with narrower topics', async () => {
+    const { deps, searchPages } = fakeDependencies();
+    searchPages.mockResolvedValueOnce([]);
+    searchPages.mockRejectedValueOnce(new GatewayError('permission-denied', 'Confluence access was refused'));
+    const result = await handlePanelConfidenceRequest({ payload: { issueKey: 'SHIP-1', versionName: VERSION } }, deps);
+
+    expect(searchPages).toHaveBeenCalledTimes(2);
+    expect(result.decisionEvidence).toMatchObject({ status: 'error', error: { code: 'permission-denied' } });
+  });
+});
+
 describe('release confidence resolvers', () => {
   it('fans out bounded requests concurrently after one release snapshot', async () => {
     const { deps, loadRelease, findUnreleasedVersion, searchPages, loadSignals } = fakeDependencies();
@@ -192,13 +273,14 @@ describe('release confidence resolvers', () => {
     expect(findUnreleasedVersion).toHaveBeenCalledExactlyOnceWith('SHIP');
     expect(loadRelease).toHaveBeenCalledExactlyOnceWith({ projectKey: 'SHIP', versionName: VERSION });
     expect(searchPages.mock.calls[0]?.[0].candidateLimit).toBe(10);
-    expect(searchPages.mock.calls[0]?.[0].topic).toContain(VERSION);
+    expect(searchPages.mock.calls[0]?.[0].topic).toBe('billing checkout platform');
     expect(loadSignals.mock.calls).toEqual([['billing'], ['checkout']]);
     expect(result.risk.status).toBe('ok');
     if (result.decisionEvidence.status !== 'ok' || result.ownerRecommendations.status !== 'ok') {
       throw new Error('expected decisions and owners');
     }
     expect(result.decisionEvidence.report.decisions).toHaveLength(2);
+    expect(searchPages).toHaveBeenCalledTimes(1);
     expect(result.ownerRecommendations.areas).toHaveLength(2);
     for (const area of result.ownerRecommendations.areas) {
       if (area.result.status !== 'ok') {

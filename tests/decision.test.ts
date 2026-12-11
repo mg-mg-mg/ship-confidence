@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rankDecisionPages, tokenize, type PageSignal } from '../src/domain/decision';
+import { rankDecisionPages, tokenize, topicKeywords, type PageSignal } from '../src/domain/decision';
 
 const NOW = '2026-12-11T00:00:00.000Z';
 
@@ -23,6 +23,25 @@ describe('tokenize', () => {
 
   it('keeps Korean tokens', () => {
     expect(tokenize('결제 롤백 정책')).toEqual(['결제', '롤백', '정책']);
+  });
+});
+
+describe('topicKeywords', () => {
+  it('keeps domain nouns and drops process words, numbers and version strings', () => {
+    expect(topicKeywords('SHIP-1 Payment retry loop drops invoices when the billing service times out')).toEqual([
+      'payment',
+      'retry',
+      'loop',
+      'drops',
+      'invoices',
+      'billing',
+      'times',
+    ]);
+    expect(topicKeywords('1.0.0 release-blocker overdue issue')).toEqual([]);
+  });
+
+  it('normalises case and keeps Korean subjects', () => {
+    expect(topicKeywords('Billing BILLING 결제 롤백')).toEqual(['billing', 'billing', '결제', '롤백']);
   });
 });
 
