@@ -1,6 +1,7 @@
 import {
   FindOwnerInputSchema,
   OwnershipResultSchema,
+  type EvidenceLink,
   type OwnershipResult,
 } from '../shared/contracts';
 import { rankOwners } from '../domain/ownership';
@@ -14,8 +15,8 @@ export interface FindOwnerDeps {
 }
 
 /**
- * `find-owner` — recommends who to ask about an area from Bitbucket history,
- * and returns the commits and pull requests that justify the recommendation.
+ * `find-owner` recommends who to ask about an area and links to the work that
+ * supports each recommendation.
  */
 export async function findOwner(rawInput: unknown, deps: FindOwnerDeps): Promise<OwnershipResult> {
   const parsed = parseOrError(FindOwnerInputSchema, rawInput);
@@ -33,11 +34,11 @@ export async function findOwner(rawInput: unknown, deps: FindOwnerDeps): Promise
     const pullRequestById = new Map(signals.pullRequests.map((pullRequest) => [pullRequest.id, pullRequest]));
 
     const candidates = drafts.map((draft) => {
-      const commitEvidence = draft.commitHashes
+      const issueAndCommitEvidence = draft.commitHashes
         .map((hash) => commitByHash.get(hash))
         .filter((commit): commit is NonNullable<typeof commit> => commit !== undefined)
-        .map((commit) => ({
-          kind: 'bitbucket-commit' as const,
+        .map((commit): EvidenceLink => ({
+          kind: commit.kind ?? 'bitbucket-commit',
           id: commit.hash,
           title: commit.message.length > 0 ? commit.message.slice(0, 300) : commit.hash,
           url: commit.url,
@@ -45,8 +46,8 @@ export async function findOwner(rawInput: unknown, deps: FindOwnerDeps): Promise
       const pullRequestEvidence = draft.pullRequestIds
         .map((id) => pullRequestById.get(id))
         .filter((pullRequest): pullRequest is NonNullable<typeof pullRequest> => pullRequest !== undefined)
-        .map((pullRequest) => ({
-          kind: 'bitbucket-pull-request' as const,
+        .map((pullRequest): EvidenceLink => ({
+          kind: 'bitbucket-pull-request',
           id: pullRequest.id,
           title: pullRequest.title.slice(0, 300),
           url: pullRequest.url,
@@ -59,7 +60,7 @@ export async function findOwner(rawInput: unknown, deps: FindOwnerDeps): Promise
         commits: draft.commits,
         pullRequests: draft.pullRequests,
         ...(draft.lastActiveAt === undefined ? {} : { lastActiveAt: draft.lastActiveAt }),
-        evidence: [...pullRequestEvidence, ...commitEvidence].slice(0, 10),
+        evidence: [...pullRequestEvidence, ...issueAndCommitEvidence].slice(0, 10),
       };
     });
 

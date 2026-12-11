@@ -1,12 +1,13 @@
 /**
- * Ownership inference from Bitbucket history.
+ * Ownership inference from Jira issues and repository history.
  *
- * "Who should we ask about this area?" is answered from the repository itself:
- * commits touching the area, weighted by recency, plus merged pull requests as a
- * stronger signal of ownership than a single drive-by commit.
+ * Jira issues and commits touching the area are weighted by recency. Merged
+ * pull requests carry more weight than a single issue or commit.
  */
 
 export interface CommitSignal {
+  /** Jira activity has the same weight as a commit and contributes its own evidence. */
+  readonly kind?: 'jira-issue';
   readonly hash: string;
   readonly authorName: string;
   readonly authorAccountId: string | null;
@@ -132,7 +133,9 @@ export function rankOwners(signals: OwnershipSignals, options: RankOwnersOptions
     }
     const bucket = bucketFor(commit.authorName, commit.authorAccountId);
     bucket.weight += COMMIT_WEIGHT * recencyFactor(commit.date, options.now);
-    bucket.commits += 1;
+    if (commit.kind !== 'jira-issue') {
+      bucket.commits += 1;
+    }
     bucket.commitHashes.push(commit.hash);
     touch(bucket, commit.date);
   }
