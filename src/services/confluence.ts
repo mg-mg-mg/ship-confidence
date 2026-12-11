@@ -1,9 +1,10 @@
-import { requestConfluence, route } from '@forge/api';
+import api, { route } from '@forge/api';
 import { z } from 'zod';
 import type { PageSignal } from '../domain/decision';
 import { parseJsonResponse } from './http';
 
 const ConfluenceSearchSchema = z.object({
+  _links: z.object({ base: z.string().nullish() }).nullish(),
   results: z.array(
     z.object({
       id: z.string(),
@@ -16,7 +17,7 @@ const ConfluenceSearchSchema = z.object({
           by: z.object({ displayName: z.string().nullish() }).nullish(),
         })
         .nullish(),
-      body: z.object({ storage: z.object({ value: z.string() }).nullish() }).nullish(),
+      body: z.object({ storage: z.object({ value: z.string().nullish() }).nullish() }).nullish(),
       _links: z.object({ webui: z.string().nullish(), base: z.string().nullish() }).nullish(),
     }),
   ),
@@ -52,17 +53,26 @@ function escapeCql(value: string): string {
   return value.replace(/["\\]/gu, ' ');
 }
 
-function absoluteUrl(base: string | null | undefined, webui: string | null | undefined): string | null {
-  if (webui === null || webui === undefined) {
-    return null;
+function parseHttpUrl(value: string | null | undefined): URL | null {
+  const url = URL.parse(value ?? '');
+  return url?.protocol === 'https:' || url?.protocol === 'http:' ? url : null;
+}
+
+function pageUrl(base: URL, webui: string | null | undefined, pageId: string): string {
+  const absolute = parseHttpUrl(webui);
+  if (absolute !== null) {
+    return absolute.href;
   }
-  if (webui.startsWith('http')) {
-    return webui;
+
+  const context = base.pathname.replace(/\/+$/u, '') || '/wiki';
+  const relative = webui?.trim().replace(/^\/+/u, '') ?? '';
+  if (relative.length === 0) {
+    return `${base.origin}${context}/pages/viewpage.action?pageId=${encodeURIComponent(pageId)}`;
   }
-  if (base === null || base === undefined) {
-    return null;
-  }
-  return `${base.replace(/\/$/u, '')}${webui.startsWith('/') ? '' : '/'}${webui}`;
+
+  const path = `/${relative}`;
+  const prefix = path.startsWith(`${context}/`) ? '' : context;
+  return `${base.origin}${prefix}${path}`;
 }
 
 export function createConfluenceGateway(fallbackBaseUrl: string): ConfluenceGateway {
@@ -75,7 +85,7 @@ export function createConfluenceGateway(fallbackBaseUrl: string): ConfluenceGate
           : ` AND space in (${query.spaceKeys.map((key) => `"${escapeCql(key)}"`).join(', ')})`;
       const cql = `type = page AND (title ~ "${term}" OR text ~ "${term}")${spaceFilter}`;
 
-      const response = await requestConfluence(
+      const response = await api.asUser().requestConfluence(
         route`/wiki/rest/api/content/search?cql=${cql}&limit=${query.candidateLimit}&expand=body.storage,version,space`,
         { headers: { Accept: 'application/json' } },
       );
@@ -85,10 +95,13 @@ export function createConfluenceGateway(fallbackBaseUrl: string): ConfluenceGate
         ConfluenceSearchSchema,
       );
 
+      const searchBase = parseHttpUrl(payload._links?.base) ?? new URL(fallbackBaseUrl);
       const pages: PageSignal[] = [];
       for (const item of payload.results) {
-        const url = absoluteUrl(item._links?.base, item._links?.webui) ?? fallbackBaseUrl;
-        const bodyText = toPlainText(item.body?.storage?.value ?? '') || item.title;
+        const bodyText = toPlainText(item.body?.storage?.value ?? '');
+        if (bodyText.length === 0) {
+          continue;
+        }
         const when = item.version?.when;
         const lastUpdated =
           when !== null && when !== undefined && Number.isFinite(Date.parse(when))
@@ -98,7 +111,7 @@ export function createConfluenceGateway(fallbackBaseUrl: string): ConfluenceGate
           id: item.id,
           title: item.title,
           spaceKey: item.space?.key ?? 'unknown',
-          url,
+          url: pageUrl(parseHttpUrl(item._links?.base) ?? searchBase, item._links?.webui, item.id),
           lastUpdated,
           lastUpdatedBy: item.version?.by?.displayName ?? null,
           bodyText,
