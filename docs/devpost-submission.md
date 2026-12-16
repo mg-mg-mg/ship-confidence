@@ -6,7 +6,7 @@ Ship Confidence
 
 ## Tagline
 
-See what's blocking your Jira release, trace decisions to Confluence, and find who to ask.
+What's the strongest reason to hold today's release? Follow it to the Jira issue and the Confluence decision.
 
 ## Main category
 
@@ -32,15 +32,17 @@ Best app with Atlassian MCP
 
 `[PASTE PUBLIC YOUTUBE WATCH URL HERE]`
 
+The demo uses a continuous live screen recording with no static slide captures. It follows a Jira blocker through resolution and the resulting verdict change, then includes a live MCP tool call sequence in Claude Code.
+
 ## Inspiration
 
-Release reviews often start with the same questions. What's blocking this version? Where did we record the rollback decision? Who has worked on the affected area? We built Ship Confidence to bring those answers and their sources together at the point where a team decides whether to ship.
+What is the strongest single reason to hold today's release — and where is it written down? We built Ship Confidence for the moment someone needs to decide whether to ship and has to find the open Jira issue and the Confluence decision that bears on it.
 
 ## What it does
 
-The Jira issue panel and the Confluence **Release confidence** macro show a release risk score, decision evidence, and owner recommendations. The app exposes three read-only tools through Atlassian MCP and declares them as actions for its Rovo agent.
+Ship Confidence helps a release lead identify the strongest reason to hold a Jira version and open the issue behind it. The Jira issue panel and the Confluence **Release confidence** macro bring that evidence together with decision excerpts and owner recommendations. The overall score is a supporting metric. The app exposes three read-only tools through Atlassian MCP and declares them as actions for its Rovo agent.
 
-- **`get-release-risk`** scores a Jira version from 0 to 100 using six weighted rules, including unresolved blockers, overdue work, and unassigned critical work. Risk factors link to the issues behind them.
+- **`get-release-risk`** returns the blockers and linked risk factors a team or MCP client uses to identify the strongest single reason to hold. The supporting 0–100 score uses six weighted rules, including unresolved blockers, overdue work, and unassigned critical work.
 - **`trace-decision`** finds relevant Confluence pages and links to the source. It quotes a decision sentence when the page contains one it can extract.
 - **`find-owner`** recommends people to ask using Jira assignee and reporter activity, weighted toward recent work. Recommendations cite the issues used to rank candidates.
 
@@ -52,10 +54,20 @@ We built on Atlassian Forge with Node.js 22, Forge UI Kit, TypeScript, and Zod. 
 
 Vitest covers contracts, domain rules, and manifest cross-checks. We verified the Jira panel and macro on two Free-plan sites, including a separate installation through the public link. On the evaluation site, an MCP client completed OAuth consent, discovered all three tools, and called each one. The Rovo agent is deployed. Live Rovo Chat and Studio remain unverified on the Free-plan sites.
 
+## Judging criteria
+
+| Criterion | What to look for |
+| --- | --- |
+| Technological Implementation (20%) | Forge evaluates the release with deterministic rules and exposes structured, read-only tools through Atlassian MCP. |
+| Design (20%) | The Jira issue link, Confluence quote, and owner evidence form a path a release lead can follow from the panel. |
+| Potential Impact (20%) | A release lead can take the blocker and its sources into a go/no-go review and see which risks remain once the issue is resolved. |
+| Innovation/Idea (20%) | The same question about the strongest reason to hold leads to source evidence in Jira and through MCP. |
+| Presentation (20%) | One live take follows the Jira transition and refreshed verdict, then shows the same release question triggering three live MCP calls. |
+
 ## Judge try-it steps
 
 1. Open the **public Forge install link** above. A site admin selects a Jira site and approves the five read-only scopes. Connect Confluence as well to try the decision evidence and macro.
-2. **Click first after install** — Open a Jira issue assigned to the project's next unreleased version and select **••• → View app actions → Ship Confidence**. On the team-managed issue view, use **App actions → Ship Confidence**. Start at the score and click an issue link beside a risk factor. For a fresh site, create a Jira project called `KAN`, add an unreleased version named `1.0.0`, and set that **Fix version** on a few issues. Use an open overdue issue or an unassigned high-priority issue to give the report evidence to show.
+2. **Click first after install** — Open a Jira issue assigned to the project's next unreleased version and select **••• → View app actions → Ship Confidence**. On the team-managed issue view, use **App actions → Ship Confidence**. Start with the strongest reason to hold and open its linked Jira issue. Use the score as context. For a fresh site, create a Jira project called `KAN`, add an unreleased version named `1.0.0`, and set that **Fix version** on a few issues. Use an open overdue issue or an unassigned high-priority issue to give the report evidence to show.
 3. In Confluence, open or create a page with a written decision, edit the page, and insert **Release confidence**. With default configuration the macro reads the next unreleased `KAN` version. A page about a component or label used by the Jira issues gives decision search a topic to match.
 4. For MCP, open **Atlassian Administration → Settings → Apps → Connected apps → Ship Confidence → View app details → Tools → Enable tools → Enable**. Confirm the section reads **Enabled**.
 5. Add `https://mcp.atlassian.com/forge/f6d794f2-90f6-4d61-91af-4afa3c46d4ea` as a remote server in your MCP client, choose the installed site on Atlassian's consent screen, and approve. For the seed data above, call `get-release-risk` with `{"projectKey":"KAN","versionName":"1.0.0"}` and open a returned issue link. Use `trace-decision` with a topic from your Confluence page and `find-owner` with a component or label from your Jira work.
