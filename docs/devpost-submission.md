@@ -32,7 +32,7 @@ Best app with Atlassian MCP
 
 `[PASTE PUBLIC YOUTUBE WATCH URL HERE]`
 
-The demo uses a continuous live screen recording with no static slide captures. It follows a Jira blocker through resolution and the resulting verdict change, then includes a live MCP tool call sequence in Claude Code.
+The demo follows one live session on the demo site: SHIP-1 is moved to Done in Jira and the panel is reloaded, so the verdict changes from 47/100 HIGH with one unresolved release blocker to 24.7/100 LOW with zero blocked issues. A live MCP client then lists the three read-only tools and calls each one against the same site, returning the updated release risk, the ADR-14 decision quote, and the billing owner recommendation.
 
 ## Inspiration
 
@@ -62,7 +62,7 @@ Vitest covers contracts, domain rules, and manifest cross-checks. We verified th
 | Design (20%) | The Jira issue link, Confluence quote, and owner evidence form a path a release lead can follow from the panel. |
 | Potential Impact (20%) | A release lead can take the blocker and its sources into a go/no-go review and see which risks remain once the issue is resolved. |
 | Innovation/Idea (20%) | The same question about the strongest reason to hold leads to source evidence in Jira and through MCP. |
-| Presentation (20%) | One live take follows the Jira transition and refreshed verdict, then shows the same release question triggering three live MCP calls. |
+| Presentation (20%) | The video follows a live Jira transition and the refreshed verdict, then shows a live MCP client listing the three tools and calling each one. |
 
 ## Judge try-it steps
 
