@@ -30,7 +30,7 @@ Best app with Atlassian MCP
 
 ## Video URL
 
-`[PASTE PUBLIC YOUTUBE WATCH URL HERE]`
+https://www.youtube.com/watch?v=8u4_0mVjCG0
 
 The demo follows one live session on the demo site: SHIP-1 is moved to Done in Jira and the panel is reloaded, so the verdict changes from 47/100 HIGH with one unresolved release blocker to 24.7/100 LOW with zero blocked issues. A live MCP client then lists the three read-only tools and calls each one against the same site, returning the updated release risk, the ADR-14 decision quote, and the billing owner recommendation.
 
