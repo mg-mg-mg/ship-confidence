@@ -48,8 +48,8 @@ for the `Billing` component with links to their Jira work.
 | `trace-decision` | Who decided this, when, and why? | Confluence content search |
 | `find-owner` | Who should we ask about this area? | Jira issue assignees and reporters |
 
-Every tool returns the same envelope, so an agent can never mistake a failure for
-an answer:
+Every tool returns the same envelope, so a failure comes back as an explicit error
+instead of an answer:
 
 ```json
 { "status": "ok", "report": { "...": "ReleaseRiskReport" } }
